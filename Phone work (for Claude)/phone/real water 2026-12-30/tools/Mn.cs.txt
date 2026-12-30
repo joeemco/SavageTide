@@ -1,0 +1,5 @@
+using UnityEngine; using Object=UnityEngine.Object; using Task=System.Threading.Tasks.Task;
+public static class Mn { const string N="C:/Users/esthe/AppData/Local/Temp/claude/s/187250342098/scratchpad/race/pics/";
+ public static async System.Threading.Tasks.Task<string> Home(string n){ UnityEngine.SceneManagement.SceneManager.LoadScene("Menu"); await Task.Delay(3500); ScreenCapture.CaptureScreenshot(N+n+".png"); await Task.Delay(300); return Looks.Name+" key "+PlayerPrefs.HasKey("yeti looks"); }
+ public static string Clean(){ PlayerPrefs.DeleteKey("yeti looks"); PlayerPrefs.DeleteKey("yeti blur"); return "clean"; }
+ public static string Touch(bool on){ TouchButtons.forceTouch=on; return "touch "+on; } }

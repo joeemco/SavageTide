@@ -1,0 +1,5 @@
+using System.Linq; using UnityEngine; using Object=UnityEngine.Object; using Task=System.Threading.Tasks.Task;
+public static class Fu { static RaceManager m=>Object.FindAnyObjectByType<RaceManager>();
+ public static string Go(){ m.autopilot=true; Time.timeScale=3.5f; return "go"; }
+ public static string See(){ return "over "+m.over+" clock "+m.clock.ToString("0")+" place "+m.PlaceOf(0)+" "+string.Join("; ",m.bikes.Select((b,i)=>m.racers[i].name+" "+b.distance.ToString("0")+(m.times[i]>=0?" T"+m.times[i].ToString("0.0"):"")))+" save slot "+Save.slot; }
+ public static string End(){ Time.timeScale=1; return "ok"; } }

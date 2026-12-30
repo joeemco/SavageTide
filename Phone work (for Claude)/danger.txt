@@ -1,0 +1,106 @@
+    // The lava place is dangerous: black rocks with hot cracks, and fountains of lava.
+    void LavaDanger(float from, float to, float difficulty)
+    {
+        int number = 0;
+        for (float distance = from + 70f; distance < to - 60f; distance += Mathf.Lerp(44f, 32f, difficulty) + Roll(0f, 9f), number++)
+        {
+            if (route.HasStunt(distance) || route.HasStunt(distance + 14f)) continue;
+            float width = route.Width(distance) - 3f;
+            if (number % 3 == 0) Fountain(distance, Roll(-0.7f, 0.7f) * width);
+            else if (number % 3 == 1)
+            {
+                // Two or three rocks next to each other. There is always a way through.
+                float gap = Roll(-0.6f, 0.6f) * width;
+                for (float side = -width + 1f; side < width; side += Roll(6.5f, 9f))
+                    if (Mathf.Abs(side - gap) > 6f && !Taken(distance, side)) HotRock(distance + Roll(-4f, 4f), side, Roll(1.3f, 2.1f));
+            }
+            else { Fountain(distance, -0.5f * width); Fountain(distance + 12f, 0.5f * width); }
+        }
+    }
+
+    // Is there already a ramp or a speed pad here?
+    bool Taken(float distance, float side)
+    {
+        foreach (Ramp one in ramps) if (distance > one.distance - 16f && distance < one.distance + 40f && Mathf.Abs(one.side - side) < 6f) return true;
+        foreach (SpeedPad one in pads) if (Mathf.Abs(one.distance - distance) < 14f && Mathf.Abs(one.side - side) < 5f) return true;
+        foreach (Block one in blocks) if (Mathf.Abs(one.distance - distance) < 8f && Mathf.Abs(one.side - side) < 4f) return true;
+        return false;
+    }
+
+    void HotRock(float distance, float side, float size)
+    {
+        Vector3 spot = route.At(distance, side);
+        blocks.Add(new Block { spot = spot, size = size, distance = distance, side = side });
+        Shape shape = Get(land, distance);
+        shape.Paint(new Color(1f, 0.30f, 0.04f), 0f, 0f, 2.4f);
+        shape.Rock(spot + Vector3.up * size * 0.18f, new Vector3(size * 0.93f, size * 0.95f, size * 0.93f), dice, 0.05f, 6, 9); // hot inside
+        shape.Paint(new Color(0.09f, 0.075f, 0.075f), 0.4f);
+        for (int i = 0; i < 9; i++) // black pieces of stone around it. Between them you see the fire
+        {
+            float angle = i * 2.4f, up = Roll(-0.1f, 1f);
+            Vector3 way = new Vector3(Mathf.Cos(angle), up, Mathf.Sin(angle)).normalized;
+            shape.Rock(spot + way * size * 0.62f + Vector3.up * size * 0.15f, Vector3.one * size * Roll(0.40f, 0.52f), dice, 0.35f, 4, 6);
+        }
+        shape.Bar(spot + Vector3.up * size * 0.4f, spot + new Vector3(Roll(-0.3f, 0.3f), 1.5f, Roll(-0.3f, 0.3f)) * size * 1.25f, size * 0.5f, 0.06f, 6, false);
+    }
+
+    void Fountain(float distance, float side)
+    {
+        if (Taken(distance, side)) return;
+        Vector3 spot = route.At(distance, side);
+        Block block = new Block { spot = spot, size = 2f, distance = distance, side = side, lava = true };
+        blocks.Add(block);
+        GameObject thing = new GameObject("Lava Fountain");
+        thing.transform.SetParent(transform, false);
+        thing.transform.position = spot;
+        Shape clay = new Shape();
+        for (int i = 0; i < 18; i++) // a hot spot on the water: yellow in the middle, red outside
+        {
+            Vector3 P(float r, float k, float y) { float a = k / 18f * Mathf.PI * 2f; r *= 1f + 0.13f * Mathf.Sin(k * 2.1f); return new Vector3(Mathf.Cos(a) * r, y, Mathf.Sin(a) * r); }
+            int j = (i + 1) % 18;
+            clay.Paint(new Color(1f, 0.62f, 0.16f), 0f, 0f, 2.6f); clay.Triangle(Vector3.up * 0.1f, P(1.2f, j, 0.08f), P(1.2f, i, 0.08f));
+            clay.Paint(new Color(1f, 0.22f, 0.02f), 0f, 0f, 1.7f); clay.Quad(P(1.2f, i, 0.08f), P(1.2f, j, 0.08f), P(2.4f, j, -0.05f), P(2.4f, i, -0.05f));
+        }
+        GameObject glow = Show("Hot spot", clay.ToMesh("Hot spot"), pad, false);
+        glow.transform.SetParent(thing.transform, false);
+        ParticleSystem lava = new GameObject("Lava").AddComponent<ParticleSystem>();
+        lava.transform.SetParent(thing.transform, false);
+        lava.transform.localRotation = Quaternion.Euler(-90f, 0f, 0f);
+        ParticleSystem.MainModule main = lava.main;
+        main.startLifetime = new ParticleSystem.MinMaxCurve(0.9f, 1.7f);
+        main.startSize = new ParticleSystem.MinMaxCurve(0.5f, 1.5f);
+        main.startRotation = new ParticleSystem.MinMaxCurve(0f, 6.28f);
+        main.startColor = new ParticleSystem.MinMaxGradient(new Color(1f, 0.25f, 0.03f), new Color(1f, 0.72f, 0.18f));
+        main.gravityModifier = 1.7f;
+        main.maxParticles = 170;
+        main.simulationSpace = ParticleSystemSimulationSpace.World;
+        ParticleSystem.ShapeModule form = lava.shape;
+        form.shapeType = ParticleSystemShapeType.Cone; form.angle = 7f; form.radius = 0.5f;
+        ParticleSystemRenderer picture = lava.GetComponent<ParticleSystemRenderer>();
+        picture.sharedMaterial = fire;
+        picture.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+        LavaFountain work = thing.AddComponent<LavaFountain>();
+        work.block = block; work.glow = glow.transform; work.lava = lava; work.offset = Roll(0f, 4f);
+    }
+
+    // A cloth between two sticks. a and b = where the two fans stand, front = the side of the water.
+    void Banner(float distance, Vector3 a, Vector3 b, Vector3 front)
+    {
+        Vector3 out1 = Vector3.ProjectOnPlane(front - a, b - a);
+        out1.y = 0f; out1.Normalize();
+        if (Vector3.Dot(Vector3.Cross(Vector3.up, out1), b - a) > 0f) { Vector3 c = a; a = b; b = c; } // a is always on the left when you look at it
+        Shape stick = Get(things, distance);
+        stick.Paint(new Color(0.85f, 0.87f, 0.9f), 0.6f, 0f, 0f, 0.5f);
+        foreach (Vector3 foot in new[] { a, b }) stick.Bar(foot + Vector3.up * 1.3f, foot + Vector3.up * 4.75f, 0.05f, 0.05f, 6, false);
+        Shape cloth = Get(banner, distance);
+        int first = cloth.spots.Count;
+        float number = Roll(0f, 1f);
+        cloth.colour = Color.white;
+        for (int r = 0; r <= 3; r++) for (int c = 0; c <= 10; c++)
+        {
+            cloth.made = new Vector4(c / 10f, r / 3f, number, 1f);
+            cloth.Add(Vector3.Lerp(a, b, c / 10f) + Vector3.up * Mathf.Lerp(2.35f, 4.7f, r / 3f), out1);
+        }
+        for (int r = 0; r < 3; r++) for (int c = 0; c < 10; c++) { int k = first + r * 11 + c; cloth.corners.AddRange(new[] { k, k + 11, k + 1, k + 1, k + 11, k + 12 }); }
+    }
+

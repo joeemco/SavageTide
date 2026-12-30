@@ -1,0 +1,7 @@
+// The divisions. Win a medal in one division, and the next one opens. Every division is harder and has its own map.
+// name | map number | 5 places (first Arctic, last Stadium) | wild bends (0-1) | waves | speed of the others | how hard (0-1) | night (0-1) | coins for the winner
+SNOWBALL DIVISION | 11 | Arctic IceCave Jungle Volcano Stadium | 0.15 | 0.8 | 30.4 | 0.25 | 0 | 500
+ICEBERG DIVISION | 24 | Arctic Desert IceCave Jungle Stadium | 0.35 | 0.95 | 32.6 | 0.42 | 0 | 800
+BLIZZARD DIVISION | 37 | Arctic StormSea Volcano IceCave Stadium | 0.55 | 1.1 | 34.8 | 0.6 | 0.35 | 1200
+AVALANCHE DIVISION | 58 | Arctic Jungle Desert StormSea Stadium | 0.75 | 1.25 | 37 | 0.8 | 0.45 | 1800
+YETI KING DIVISION | 71 | Arctic Volcano StormSea IceCave Stadium | 1 | 1.4 | 39.4 | 1 | 0.8 | 3000

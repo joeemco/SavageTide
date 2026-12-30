@@ -1,0 +1,1 @@
+public static class Go { public static string Set(){ return LooksSetup.Go(); } public static string Level(int n){ Looks.Set(n); var u=(UnityEngine.Rendering.Universal.UniversalRenderPipelineAsset)UnityEngine.Rendering.GraphicsSettings.currentRenderPipeline; return Looks.Name+" "+u.name+" scale "+u.renderScale+" aa "+u.msaaSampleCount; } }

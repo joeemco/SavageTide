@@ -1,0 +1,1 @@
+using UnityEngine; using UnityEditor; public static class Re { public static string Load(string n){ AssetDatabase.ImportAsset("Assets/Yeti Race/Shaders/"+n+".shader",ImportAssetOptions.ForceUpdate); return n+" errors "+ShaderUtil.ShaderHasError(AssetDatabase.LoadAssetAtPath<Shader>("Assets/Yeti Race/Shaders/"+n+".shader")); } }

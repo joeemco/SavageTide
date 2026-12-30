@@ -1,0 +1,1 @@
+using UnityEngine; public static class Pc { public static string Pic(string n){ Time.timeScale=1; ScreenCapture.CaptureScreenshot("C:/Users/esthe/AppData/Local/Temp/claude/s/187250342098/scratchpad/race/pics/"+n+".png"); return "ok"; } }

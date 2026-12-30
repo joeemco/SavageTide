@@ -1,0 +1,8 @@
+S="C:/Users/esthe/AppData/Local/Temp/claude/s/187250342098/scratchpad/race"; P="C:/Users/esthe/aw"; N="$S"
+R(){ timeout 58 unity command script run --file "$S/$1.cs" --entry "$2" --timeout 55 --project-path "$P" ${3:+--args "$3"} 2>&1 | grep -E "result|rror" | grep -v diagnostics | sort -u | cut -c1-500; }
+FREE(){ local r; for i in 1 2 3 4 5 6; do r=$(timeout 6 unity command editor status --project-path "$P" 2>&1 | grep -o "playMode: [a-z]*"); case "$r" in *stopped) return 0;; *playing|*paused) echo "THE USER IS PLAYING"; exit 0;; esac; sleep 1.5; done; echo "no answer"; exit 0; }
+START(){ FREE; timeout 20 unity command editor.playmode start --project-path "$P" | tail -1; for i in $(seq 1 15); do timeout 6 unity command editor status --project-path "$P" | grep -q "playMode: playing" && break; sleep 1; done; }
+STOP(){ timeout 20 unity command editor.playmode stop --project-path "$P" | tail -1; }
+ERR(){ timeout 10 unity command console get --level error --project-path "$P" | grep -iE "message|consoleErrors" | sort | uniq -c | cut -c1-400 | head -12; }
+COMP(){ timeout 20 unity command script recompile --project-path "$P" >/dev/null 2>&1; sleep 4; local r; for i in $(seq 1 40); do r=$(timeout 8 unity command script recompile_status --project-path "$P" 2>&1); echo "$r" | grep -qE "completed|up_to_date" && { sleep 2; timeout 8 unity command editor status --project-path "$P" 2>&1 | grep -q "playMode" && break; }; sleep 1.5; done; echo "$r" | grep -iE "status|failed|error|message" | head -16 | cut -c1-400; }
+EV(){ timeout ${2:-55} unity command script eval --file "$S/$1.cs" --auto-import --timeout $((${2:-55}-3)) --project-path "$P" 2>&1 | grep -v "auto-import" | tail -${3:-14} | cut -c1-900; }

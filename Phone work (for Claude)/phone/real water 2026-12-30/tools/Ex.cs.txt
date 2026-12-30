@@ -1,0 +1,1 @@
+public static class Ex { public static string Go(){ UnityEditor.EditorApplication.delayCall+=()=>UnityEditor.EditorApplication.Exit(0); return "bye"; } }

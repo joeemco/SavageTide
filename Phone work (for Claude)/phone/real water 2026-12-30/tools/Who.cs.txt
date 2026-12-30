@@ -1,0 +1,1 @@
+using UnityEngine; using UnityEditor; public static class Who { public static string Is(){ var m=Object.FindAnyObjectByType<RaceManager>(); return "slot "+Save.slot+" quick "+QuickGame.on+" lesson "+QuickGame.lesson+" speed "+Time.timeScale+(m?" auto "+m.autopilot+" t "+m.clock.ToString("0"):" no race")+" "+UnityEngine.SceneManagement.SceneManager.GetActiveScene().name; } }

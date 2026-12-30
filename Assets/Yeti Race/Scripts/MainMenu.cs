@@ -1,0 +1,296 @@
+using System.Collections.Generic;
+using TMPro;
+using UnityEngine;
+using UnityEngine.SceneManagement;
+using UnityEngine.UI;
+
+// The first screen: race, the divisions, and the shop where you buy and upgrade your vehicles.
+public class MainMenu : MonoBehaviour
+{
+    public MapMaker map;
+    public Air air;
+    public Camera eye;
+    public GameObject yetiPrefab;
+    public Material vehiclePaint;
+    public ParticleSystem snow;
+    public AudioClip crowdSound, seaSound, music;
+    public string gameName = "SAVAGE TIDE";
+
+    static readonly Vector2 Middle = new Vector2(0.5f, 0.5f);
+    static readonly string[] Upgrades = { "TOP SPEED", "PUSH", "STEERING", "BOOST" };
+
+    Route route;
+    RectTransform canvas;
+    GameObject page;
+    Transform stand;          // the vehicle on show
+    int shownVehicle = -1, looking;
+    string pageName = "";
+    AudioSource sounds;
+    AudioClip click, buy, no;
+    float turn = 205f;
+    const float Where = 300f; // here the vehicle swims
+
+    void Start()
+    {
+        QuickGame.Off();
+        Time.timeScale = 1f;
+        Application.targetFrameRate = Looks.Frames;
+        Save save = Save.Now;
+        if (save.division >= 0 && save.race >= GameData.RacesInDivision) { SceneManager.LoadScene("Medals"); enabled = false; return; } // your medal is waiting
+
+        Place arctic = Place.Of(PlaceKind.Arctic), stadium = Place.Of(PlaceKind.Stadium);
+        stadium.length = 420f;
+        route = new Route(5, new List<Place> { arctic, stadium }, 0.2f);
+        Waves.strength = 0.6f; Waves.clock = 10f; Waves.Tick(0f);
+        air.night = 0f;
+        Shader.SetGlobalVector("_HairWind", new Vector4(0.12f, 0f, 0f, 0f));
+        air.Prepare();
+        map.Build(route, 5, -1f);
+        air.Show(route, Where);
+        new GameObject("Yetis behind the menu").AddComponent<MenuRiders>().Begin(this, route, Where);
+        Shader.SetGlobalFloat("_Party", 0.15f);
+
+        Loop(seaSound, 0.32f);
+        Loop(crowdSound, 0.10f);
+        song = Loop(music, PlayerPrefs.GetInt("yeti music", 1) == 1 ? 0.42f : 0f);
+        sounds = gameObject.AddComponent<AudioSource>();
+        click = SoundMaker.Whoosh(); buy = SoundMaker.Buy(); no = SoundMaker.Beep(160f, 0.2f);
+        canvas = Ui.Screen("Menu Screen");
+        ShowVehicle(save.vehicle);
+        Home();
+        Camera(1f);
+    }
+
+    AudioSource song;
+    AudioSource Loop(AudioClip clip, float loud)
+    {
+        AudioSource one = gameObject.AddComponent<AudioSource>();
+        one.clip = clip; one.loop = true; one.volume = loud;
+        if (clip != null) one.Play();
+        return one;
+    }
+
+    void MusicOnOff()
+    {
+        bool on = song.volume < 0.01f;
+        PlayerPrefs.SetInt("yeti music", on ? 1 : 0);
+        song.volume = on ? 0.42f : 0f;
+        Home();
+    }
+
+    void Update()
+    {
+        Waves.Tick(Time.deltaTime);
+        if (stand == null) return;
+        Vector3 spot = route.At(Where);
+        float rough = route.Rough(Where), high = Waves.Height(spot.x, spot.z, rough);
+        turn += pageName == "Shop" ? Time.deltaTime * 22f : 0f;
+        if (pageName != "Shop") turn = Mathf.LerpAngle(turn, 212f, Time.deltaTime * 3f);
+        float front = Waves.Height(spot.x, spot.z + 2f, rough), back = Waves.Height(spot.x, spot.z - 2f, rough);
+        stand.SetPositionAndRotation(new Vector3(spot.x, high - 0.02f, spot.z), Quaternion.Euler(Mathf.Atan2(back - front, 4f) * 25f, turn, Mathf.Sin(Time.time * 0.8f) * 1.5f));
+        Camera(Time.deltaTime * 3f);
+        snow.transform.position = eye.transform.position + eye.transform.forward * 14f + Vector3.up * 6f;
+    }
+
+    Vector3 lookNow;
+    void Camera(float quick)
+    {
+        Vector3 spot = route.At(Where), ahead = route.Ahead(Where), right = route.Right(Where);
+        bool shop = pageName == "Shop";
+        float swing = Mathf.Sin(Time.time * 0.12f);
+        // The camera looks past the vehicle, so it is on the right half of your screen.
+        Vector3 from = spot - ahead * (shop ? 7.4f : 7.8f) + right * swing * 0.7f + Vector3.up * (shop ? 2.7f : 2.1f), look = spot - right * (shop ? 2.35f : 2.0f) + Vector3.up * (shop ? 1.0f : 1.25f);
+        eye.transform.position = quick >= 1f ? from : Vector3.Lerp(eye.transform.position, from, quick);
+        lookNow = quick >= 1f ? look : Vector3.Lerp(lookNow, look, quick);
+        eye.transform.rotation = Quaternion.LookRotation(lookNow - eye.transform.position);
+        eye.fieldOfView = 50f;
+    }
+
+    void ShowVehicle(int number)
+    {
+        looking = number;
+        if (shownVehicle == number) return;
+        shownVehicle = number;
+        if (stand != null) Destroy(stand.gameObject);
+        VehicleInfo info = GameData.Vehicles[number];
+        stand = new GameObject("On Show").transform;
+        RaceManager.MakeVehicle(stand, info.shape, info.paint, info.paint2, GameData.Racers[0].fur, out YetiRider rider, vehiclePaint, yetiPrefab);
+    }
+
+    // ---------------------------------------------------------------- the pages
+
+    Transform NewPage(string name)
+    {
+        pageName = name;
+        if (page != null) Destroy(page);
+        page = new GameObject(name, typeof(RectTransform));
+        RectTransform rect = page.GetComponent<RectTransform>();
+        rect.SetParent(canvas, false);
+        rect.anchorMin = Vector2.zero; rect.anchorMax = Vector2.one; rect.sizeDelta = Vector2.zero;
+        Image coins = Ui.Box(rect, Vector2.one, new Vector2(-40f, -36f), new Vector2(360f, 84f), Ui.Dark, "Coins");
+        Ui.Text(coins.transform, Middle, Vector2.zero, new Vector2(330f, 74f), Save.Now.coins + "<size=60%>  COINS</size>", 56f, Ui.Gold);
+        return rect;
+    }
+
+    void Click() { sounds.PlayOneShot(click, 0.35f); }
+
+    void Title(Transform to, string words)
+    {
+        Ui.Text(to, new Vector2(0f, 1f), new Vector2(60f, -36f), new Vector2(1000f, 100f), words, 84f, Color.white, TextAlignmentOptions.Left);
+        Ui.Button(to, new Vector2(0f, 0f), new Vector2(60f, 40f), new Vector2(300f, 90f), "BACK", 48f, Ui.Dark, Color.white, () => { Click(); ShowVehicle(Save.Now.vehicle); Home(); });
+    }
+
+    public void Home()
+    {
+        Transform to = NewPage("Home");
+        Save save = Save.Now;
+        Ui.Text(to, new Vector2(0f, 1f), new Vector2(80f, -70f), new Vector2(1150f, 150f), gameName, 118f, Color.white, TextAlignmentOptions.Left);
+        Ui.Box(to, new Vector2(0f, 1f), new Vector2(86f, -222f), new Vector2(420f, 8f), Ui.Line);
+        Ui.Text(to, new Vector2(0f, 1f), new Vector2(84f, -240f), new Vector2(900f, 50f), "7 YETIS.  5 PLACES.  1 GOLD MEDAL.", 38f, Color.white, TextAlignmentOptions.Left);
+        bool busy = save.division >= 0;
+        int number = busy ? save.division : save.openDivisions - 1;
+        string small = GameData.Divisions[number].name + (busy ? $"  -  RACE {save.race + 1} / {GameData.RacesInDivision}" : "");
+        Button go = Ui.Button(to, new Vector2(0f, 0.5f), new Vector2(84f, 78f), new Vector2(620f, 150f), "RACE", 84f, Ui.Line, Ui.Dark, () => { if (!busy) Save.Now.StartDivision(number); Go(); });
+        Ui.Text(go.transform, new Vector2(0.5f, 0f), new Vector2(0f, 6f), new Vector2(580f, 36f), small, 28f, Ui.Dark);
+        go.transform.Find("Words").GetComponent<RectTransform>().anchoredPosition = new Vector2(0f, 14f);
+        Ui.Button(to, new Vector2(0f, 0.5f), new Vector2(84f, -62f), new Vector2(620f, 104f), "QUICK GAME", 56f, Ui.Gold, Ui.Dark, () => { Click(); Quick(); });
+        Ui.Button(to, new Vector2(0f, 0.5f), new Vector2(84f, -178f), new Vector2(302f, 100f), "DIVISIONS", 44f, Ui.Dark, Color.white, () => { Click(); Divisions(); });
+        Ui.Button(to, new Vector2(0f, 0.5f), new Vector2(402f, -178f), new Vector2(302f, 100f), "SHOP", 44f, Ui.Dark, Color.white, () => { Click(); Shop(); });
+        bool learned = PlayerPrefs.GetInt("yeti lesson", 0) == 1; // did you do the lesson? If not, the button is blue
+        Ui.Button(to, new Vector2(0f, 0.5f), new Vector2(84f, -290f), new Vector2(Application.isMobilePlatform ? 620f : 302f, 100f), "HOW TO PLAY", 40f, learned ? Ui.Dark : Ui.Line, learned ? Color.white : Ui.Dark, () => { QuickGame.StartLesson(); Go(); });
+        Ui.Button(to, new Vector2(1f, 0f), new Vector2(-40f, 36f), new Vector2(300f, 76f), song.volume > 0.01f ? "MUSIC ON" : "MUSIC OFF", 36f, Ui.Dark, Ui.Soft, MusicOnOff);
+        Ui.Button(to, new Vector2(1f, 0f), new Vector2(-40f, 122f), new Vector2(300f, 76f), "LOOK: " + Looks.Name, 36f, Ui.Dark, Ui.Line, () => { Click(); Looks.Next(); Home(); }); // LOW is fast, ULTRA is the most beautiful
+        Ui.Button(to, new Vector2(1f, 0f), new Vector2(-40f, 208f), new Vector2(300f, 76f), "FRAMES: " + Looks.Frames, 36f, Ui.Dark, Ui.Gold, () => { Click(); Looks.NextFrames(); Home(); }); // 60 = smooth, 30 = saves the battery
+        if (Looks.Level > 1) Ui.Button(to, new Vector2(1f, 0f), new Vector2(-40f, 294f), new Vector2(300f, 76f), "BLUR: " + Looks.BlurName, 36f, Ui.Dark, Ui.Soft, () => { Click(); Looks.NextBlur(); Home(); });
+        if (!Application.isMobilePlatform) Ui.Button(to, new Vector2(0f, 0.5f), new Vector2(402f, -290f), new Vector2(302f, 100f), "STOP", 40f, Ui.Dark, Ui.Soft, Application.Quit);
+    }
+
+    void Go()
+    {
+        Click();
+        Transform to = NewPage("Loading");
+        Ui.Full(to, new Color(0.02f, 0.05f, 0.09f, 1f));
+        Ui.Text(to, Middle, Vector2.zero, new Vector2(1200f, 160f), "GET READY...", 110f, Color.white);
+        Invoke(nameof(LoadRace), 0.1f);
+    }
+
+    void LoadRace() { SceneManager.LoadScene("Race"); }
+
+    // One race, just for fun. Everything is open, and it does not change your division.
+    public void Quick()
+    {
+        Transform to = NewPage("Quick");
+        Ui.Full(to, new Color(0f, 0.03f, 0.06f, 0.45f)).transform.SetAsFirstSibling();
+        Title(to, "QUICK GAME");
+        string[] hard = { "EASY", "NORMAL", "HARD", "VERY HARD", "YETI KING" };
+        for (int i = 0; i < GameData.Divisions.Count; i++)
+        {
+            DivisionInfo info = GameData.Divisions[i];
+            int number = i;
+            Image card = Ui.Box(to, Middle, new Vector2((i - 2) * 364f, 10f), new Vector2(344f, 600f), Ui.Dark, info.name);
+            Ui.Box(card.transform, new Vector2(0.5f, 1f), Vector2.zero, new Vector2(344f, 8f), Color.Lerp(Ui.Line, Ui.Fire, i / 4f));
+            Ui.Text(card.transform, new Vector2(0.5f, 1f), new Vector2(0f, -30f), new Vector2(316f, 70f), hard[Mathf.Min(i, hard.Length - 1)], 50f, Color.white);
+            string places = "";
+            foreach (Place one in info.places) places += one.name + "\n";
+            Ui.Text(card.transform, new Vector2(0.5f, 1f), new Vector2(0f, -140f), new Vector2(310f, 220f), places, 31f, Ui.Soft, TextAlignmentOptions.Center, false);
+            Ui.Text(card.transform, new Vector2(0.5f, 0f), new Vector2(0f, 134f), new Vector2(310f, 50f), "WIN = " + info.prize / 2 + " COINS", 29f, Ui.Gold);
+            Ui.Button(card.transform, new Vector2(0.5f, 0f), new Vector2(0f, 22f), new Vector2(304f, 96f), "GO!", 50f, Ui.Line, Ui.Dark, () => { QuickGame.Start(number); Go(); });
+        }
+        Ui.Text(to, new Vector2(1f, 0f), new Vector2(-60f, 50f), new Vector2(1300f, 60f), "One race, just for fun. Every time you get another route.", 34f, Color.white, TextAlignmentOptions.Right, false);
+    }
+
+    public void Divisions()
+    {
+        Transform to = NewPage("Divisions");
+        Ui.Full(to, new Color(0f, 0.03f, 0.06f, 0.45f)).transform.SetAsFirstSibling();
+        Title(to, "DIVISIONS");
+        Save save = Save.Now;
+        for (int i = 0; i < GameData.Divisions.Count; i++)
+        {
+            DivisionInfo info = GameData.Divisions[i];
+            int number = i;
+            bool open = i < save.openDivisions, busy = save.division == i;
+            Image card = Ui.Box(to, Middle, new Vector2((i - 2) * 364f, 10f), new Vector2(344f, 700f), busy ? new Color(0.05f, 0.22f, 0.34f, 0.94f) : Ui.Dark, info.name);
+            Ui.Box(card.transform, new Vector2(0.5f, 1f), Vector2.zero, new Vector2(344f, 8f), open ? Ui.Line : new Color(0.3f, 0.35f, 0.4f));
+            Ui.Text(card.transform, new Vector2(0.5f, 1f), new Vector2(0f, -24f), new Vector2(316f, 110f), info.name.Replace(" DIVISION", ""), 50f, open ? Color.white : Ui.Soft);
+            int medal = save.medals[i];
+            Image round = Ui.Box(card.transform, new Vector2(0.5f, 1f), new Vector2(0f, -140f), new Vector2(120f, 120f), medal == 0 ? new Color(1f, 1f, 1f, 0.08f) : MedalMaker.Colours[medal - 1], "Medal");
+            round.sprite = Ui.Round;
+            Ui.Text(round.transform, Middle, Vector2.zero, new Vector2(110f, 80f), medal == 0 ? "" : medal.ToString(), 70f, Ui.Dark);
+            string places = "";
+            foreach (Place one in info.places) places += one.name + "\n";
+            Ui.Text(card.transform, new Vector2(0.5f, 1f), new Vector2(0f, -285f), new Vector2(310f, 210f), places, 29f, Ui.Soft, TextAlignmentOptions.Center, false);
+            Ui.Text(card.transform, new Vector2(0.5f, 0f), new Vector2(0f, 134f), new Vector2(310f, 50f), "GOLD = " + info.prize + " COINS", 29f, Ui.Gold);
+            Button button = Ui.Button(card.transform, new Vector2(0.5f, 0f), new Vector2(0f, 22f), new Vector2(304f, 96f), !open ? "LOCKED" : busy ? $"RACE {save.race + 1} / {GameData.RacesInDivision}" : medal > 0 ? "AGAIN" : "START", 44f, busy || (open && medal == 0) ? Ui.Line : new Color(0.16f, 0.24f, 0.32f), busy || (open && medal == 0) ? Ui.Dark : Color.white, () => { if (Save.Now.division != number) Save.Now.StartDivision(number); Go(); });
+            button.interactable = open;
+        }
+        Ui.Text(to, new Vector2(1f, 0f), new Vector2(-60f, 50f), new Vector2(1300f, 60f), "3 races in every division. The best 3 get a medal, and a medal opens the next division.", 34f, Color.white, TextAlignmentOptions.Right, false);
+    }
+
+    public void Shop()
+    {
+        Transform to = NewPage("Shop");
+        Title(to, "SHOP");
+        Save save = Save.Now;
+        List<VehicleInfo> vehicles = GameData.Vehicles;
+        for (int i = 0; i < vehicles.Count; i++)
+        {
+            int number = i;
+            bool mine = save.owned.Contains(i);
+            Color colour = i == looking ? new Color(0.08f, 0.34f, 0.52f, 0.95f) : Ui.Dark;
+            Button row = Ui.Button(to, new Vector2(0f, 1f), new Vector2(60f, -150f - i * 82f), new Vector2(760f, 74f), "", 10f, colour, Color.white, () => { Click(); ShowVehicle(number); Shop(); });
+            Ui.Box(row.transform, new Vector2(0f, 0.5f), Vector2.zero, new Vector2(12f, 74f), vehicles[i].paint);
+            Ui.Text(row.transform, new Vector2(0f, 0.5f), new Vector2(34f, 0f), new Vector2(440f, 62f), vehicles[i].name.ToUpper(), 42f, Color.white, TextAlignmentOptions.Left);
+            Ui.Text(row.transform, new Vector2(1f, 0.5f), new Vector2(-24f, 0f), new Vector2(260f, 62f), i == save.vehicle ? "YOUR RIDE" : mine ? "YOURS" : vehicles[i].price.ToString(), 36f, i == save.vehicle ? Ui.Line : mine ? Ui.Soft : Ui.Gold, TextAlignmentOptions.Right);
+        }
+
+        VehicleInfo info = vehicles[looking];
+        bool owned = save.owned.Contains(looking);
+        Image box = Ui.Box(to, new Vector2(0f, 1f), new Vector2(60f, -492f), new Vector2(760f, 392f), Ui.Dark, "Upgrades");
+        Ui.Text(box.transform, new Vector2(0f, 1f), new Vector2(28f, -10f), new Vector2(700f, 50f), info.words, 32f, Ui.Soft, TextAlignmentOptions.Left, false);
+        float[] good = { Mathf.InverseLerp(27f, 41f, info.speed), Mathf.InverseLerp(8f, 21f, info.push), Mathf.InverseLerp(60f, 91f, info.turn), Mathf.InverseLerp(0.6f, 1.75f, info.boost) };
+        float[] more = { 0.7f / 14f, 0.9f / 13f, 2.2f / 31f, 0.09f / 1.15f };
+        for (int i = 0; i < 4; i++)
+        {
+            int what = i, level = save.Upgrade(looking, i), price = Save.UpgradePrice(level);
+            float y = -68f - i * 78f;
+            Ui.Text(box.transform, new Vector2(0f, 1f), new Vector2(28f, y), new Vector2(230f, 66f), Upgrades[i], 32f, Color.white, TextAlignmentOptions.Left);
+            Image bar = Ui.Box(box.transform, new Vector2(0f, 1f), new Vector2(262f, y - 23f), new Vector2(260f, 20f), new Color(1f, 1f, 1f, 0.12f), "Bar");
+            Ui.Box(bar.transform, new Vector2(0f, 0.5f), Vector2.zero, new Vector2(260f * Mathf.Clamp01(good[i] + level * more[i]), 20f), Ui.Gold);
+            Ui.Box(bar.transform, new Vector2(0f, 0.5f), Vector2.zero, new Vector2(260f * good[i], 20f), Ui.Line);
+            bool full = level >= Save.MaxUpgrade;
+            Button up = Ui.Button(box.transform, new Vector2(1f, 1f), new Vector2(-22f, y - 3f), new Vector2(196f, 62f), full ? "MAX" : "+ " + price, 34f, full ? new Color(0.16f, 0.24f, 0.32f) : Ui.Gold, full ? Ui.Soft : Ui.Dark, () => Upgrade(what));
+            up.interactable = owned && !full && save.coins >= price;
+        }
+
+        string words = !owned ? "BUY  " + info.price : looking == save.vehicle ? "YOU RIDE THIS ONE" : "RIDE THIS ONE";
+        Button main = Ui.Button(to, new Vector2(1f, 0f), new Vector2(-60f, 40f), new Vector2(620f, 120f), words, 56f, owned ? Ui.Line : Ui.Gold, Ui.Dark, BuyOrRide);
+        main.interactable = owned ? looking != save.vehicle : save.coins >= info.price;
+        if (!owned && save.coins < info.price) Ui.Text(to, new Vector2(1f, 0f), new Vector2(-60f, 168f), new Vector2(620f, 44f), $"{info.price - save.coins} more coins, then it is yours", 32f, Ui.Soft);
+    }
+
+    void BuyOrRide()
+    {
+        Save save = Save.Now;
+        if (!save.owned.Contains(looking))
+        {
+            if (!save.Pay(GameData.Vehicles[looking].price)) { sounds.PlayOneShot(no, 0.4f); return; }
+            save.owned.Add(looking);
+        }
+        save.vehicle = looking;
+        save.Write();
+        sounds.PlayOneShot(buy, 0.6f);
+        Shop();
+    }
+
+    void Upgrade(int what)
+    {
+        Save save = Save.Now;
+        int place = looking * 4 + what, level = save.upgrades[place];
+        if (level >= Save.MaxUpgrade || !save.owned.Contains(looking) || !save.Pay(Save.UpgradePrice(level))) { sounds.PlayOneShot(no, 0.4f); return; }
+        save.upgrades[place]++;
+        save.Write();
+        sounds.PlayOneShot(buy, 0.6f);
+        Shop();
+    }
+}

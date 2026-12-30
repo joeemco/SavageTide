@@ -1,0 +1,9 @@
+// The racers. The first one is you! Then the 6 others, from good to very good.
+// name | fur | vehicle shape (0-3) | first colour | second colour | how good (0 = slow, 1 = very fast) | what is he like
+Lofi | #FFFFFF | 0 | #E4482B | #F4F6F8 | 1 | That is you!
+Frostbite | #2F6FE6 | 1 | #2F6FE6 | #101820 | 0.95 | He never makes a mistake.
+Venom | #2F9A48 | 2 | #2F9A48 | #101510 | 0.85 | He loves to push you.
+Blaze | #F07818 | 0 | #F07818 | #2A1208 | 0.75 | Always uses his boost.
+Voltage | #F2CC1C | 3 | #F2CC1C | #16161C | 0.65 | Fast on the straight parts.
+Phantom | #7A3FD0 | 1 | #7A3FD0 | #15101E | 0.5 | Quiet, and suddenly he is there.
+Crimson | #C8202C | 2 | #C8202C | #1C0C0E | 0.4 | Wild. Very wild.

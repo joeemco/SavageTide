@@ -1,0 +1,1 @@
+using UnityEngine; using System.Linq; public static class Pz { public static string Go(bool p){ var m=Object.FindAnyObjectByType<RaceManager>(); m.Pause(p); return "pause "+p+" tilt "+TouchButtons.Tilt+" touch sets "+Object.FindObjectsByType<TouchButtons>(FindObjectsSortMode.None).Length; } }

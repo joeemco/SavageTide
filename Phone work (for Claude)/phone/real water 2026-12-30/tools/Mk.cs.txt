@@ -1,0 +1,36 @@
+using System; using System.IO;
+public class Mk {
+ const int R=44100; static Random d; static float[] L,Rr; static int N; static bool loop;
+ static double U(double a,double b){return a+(b-a)*d.NextDouble();}
+ static void New(double s,bool lp){N=(int)(s*R);L=new float[N];Rr=new float[N];loop=lp;}
+ static void Put(int i,double v,double pan){ if(loop){i%=N; if(i<0)i+=N;} else if(i<0||i>=N) return; L[i]+=(float)(v*Math.Sqrt(0.5*(1-pan))); Rr[i]+=(float)(v*Math.Sqrt(0.5*(1+pan))); }
+ static double Res(double f,double c,double w){double x=(f-c)/w; return 1/(1+x*x);}
+ static double S(double a,double b,double x){x=(x-a)/(b-a); x=x<0?0:x>1?1:x; return x*x*(3-2*x);}
+ // one person shouts. kind 0 = woooo!, 1 = yeaaah!, 2 = heeey!
+ public static void Voice(double t0,double f0,double dur,double amp,double pan,int kind){
+  int n=(int)(dur*R),s0=(int)(t0*R); double ph=0,vr=U(4.5,6.5),vd=U(.006,.02),jit=0,tract=f0>330?1.17:f0>230?1.08:1.0; double rise=U(.12,.3),top=U(1.2,1.6),end=U(.65,.9),rough=U(.02,.12),nz=0,nz2=0,am=0; double[] g=new double[26]; double p1=U(0,6);
+  int H=(int)Math.Min(25,5200/f0);
+  for(int i=0;i<n;i++){ double t=i/(double)R,x=t/dur;
+   double pitch=f0*(kind==0? (0.72+(top-0.72)*S(0,rise,x))*(1-(1-end/top)*S(.62,1,x)) : (0.95+(top*0.92-0.95)*S(0,rise,x))*(1-(1-end/top)*S(.45,1,x)));
+   if((i&63)==0){ jit=jit*.9+U(-1,1)*.0035; am=am*.8+U(-1,1)*rough;
+    double F1,F2,F3; if(kind==0){double o=S(0,.2,x); F1=290+90*o; F2=620+330*o; F3=2300;} else if(kind==1){double o=S(.02,.28,x); F1=310+480*o; F2=2150-800*o; F3=2750;} else {double o=S(.45,.9,x); F1=600-200*o; F2=1750+300*o; F3=2600;}
+    F1*=tract;F2*=tract;F3*=tract; for(int h=1;h<=H;h++){double f=pitch*h; g[h]=(Res(f,F1,110)+.55*Res(f,F2,150)+.28*Res(f,F3,230)+.10*Res(f,3700*tract,400)+.012)/Math.Pow(h,.35);} }
+   ph+=2*Math.PI*pitch*(1+jit+vd*Math.Sin(2*Math.PI*vr*t+p1)*S(.3,.5,x))/R;
+   double v=0; for(int h=1;h<=H;h++) v+=g[h]*Math.Sin(ph*h+h*h*.7);
+   nz=nz*.55+U(-1,1)*.45; nz2=nz2*.93+nz*.07; v+=(nz-nz2)*.16; v=Math.Tanh(v*1.5);
+   double e=S(0,kind==0?.10:.05,x)*(1-S(.68,1,x))*(1+am); Put(s0+i,v*e*amp,pan); } }
+ // two fingers in the mouth: fweeeet!
+ public static void Whistle(double t0,double amp,double pan,int kind){ double b=U(1900,2700); int parts=kind==0?1:kind==1?2:3; double t=t0; for(int p=0;p<parts;p++){ double dur=p==parts-1?U(.38,.75):U(.12,.2); Blow(t,b*(1+.04*p),dur,amp,pan,p==parts-1); t+=dur+U(.03,.07);} }
+ static void Blow(double t0,double f,double dur,double amp,double pan,bool last){ int n=(int)(dur*R),s0=(int)(t0*R); double ph=0,n1=0,bp=0,bq=0,w=U(14,24); double up=U(.55,.75),hi=U(1.12,1.32); for(int i=0;i<n;i++){ double x=i/(double)n,t=i/(double)R; double q=f*(up+(1-up)*S(0,.18,x))*(1+(hi-1)*S(.1,.55,x))*(last?1-.30*S(.72,1,x):1); q*=1+.006*Math.Sin(2*Math.PI*w*t); n1=n1*.995+U(-1,1)*.0009; ph+=2*Math.PI*q*(1+n1)/R; double v=Math.Sin(ph)+.10*Math.Sin(2*ph)+.03*Math.Sin(3*ph);
+   double c=2*Math.Sin(Math.PI*Math.Min(q,9000)/R),z=U(-1,1); bq+=c*(z-bp*0.0-bq*.12-bp); bp+=c*bq; v+=bq*.035; double e=S(0,.08,x)*(1-S(.86,1,x))*(1+.10*Math.Sin(2*Math.PI*w*1.3*t)); Put(s0+i,v*e*amp,pan);} }
+ public static void Clap(double t0,double amp,double pan){ int s0=(int)(t0*R),n=(int)(.045*R); double f=U(900,2300),c=2*Math.Sin(Math.PI*f/R),lo=0,ba=0,q=U(.5,1.0),k=U(140,260); for(int i=0;i<n;i++){ double t=i/(double)R,z=U(-1,1)*Math.Exp(-t*k)*(1+.8*Math.Exp(-Math.Pow((t-.008)*600,2))); ba+=c*(z-lo-q*ba); lo+=c*ba; Put(s0+i,ba*amp,pan);} }
+ // a person claps for a while, in his own speed
+ public static void Clapper(double from,double to,double amp){ double sp=U(.19,.29),t=from+U(0,sp),pan=U(-.9,.9),a=amp*U(.35,1); while(t<to){Clap(t+U(-.012,.012),a*U(.7,1),pan); t+=sp;} }
+ static double F0(){ double r=d.NextDouble(); return r<.38?U(170,235):r<.78?U(270,400):U(400,520); }
+ static int K(){ double r=d.NextDouble(); return r<.60?0:r<.86?1:2; }
+ // the air between the people and the stands: echoes make many small voices into one big crowd
+ static void Air(double wet,double stay){ foreach(int side in new[]{0,1}){ float[] x=side==0?L:Rr; int[] cd={1557+side*23,1617+side*23,1491+side*23,1422+side*23,2011+side*31,2377+side*37}; double[] o=new double[N]; foreach(int c in cd){ double[] b=new double[c]; double lp=0; int k=0; for(int pass=0;pass<(loop?2:1);pass++) for(int i=0;i<N;i++){ double y=b[k]; lp=y*.62+lp*.38; b[k]=x[i]+lp*stay; if(++k==c)k=0; if(!loop||pass==1) o[i]+=y/cd.Length; } } foreach(int a in new[]{225+side*9,556+side*11}){ double[] b=new double[a]; int k=0; for(int pass=0;pass<(loop?2:1);pass++) for(int i=0;i<N;i++){ double y=b[k],v=o[i]+y*.5; if(!loop||pass==1){ b[k]=v; o[i]=y-v*.5; } else b[k]=v; if(++k==a)k=0; } } for(int i=0;i<N;i++) x[i]=(float)(x[i]*(1-wet*.4)+o[i]*wet); } }
+ static string Save(string f,double rms,double fadeOut){ double s=0; for(int i=0;i<N;i++) s+=L[i]*L[i]+Rr[i]*Rr[i]; double g=rms/Math.Sqrt(s/(2*N)),pk=0; using(var w=new BinaryWriter(File.Create(f))){ w.Write("RIFF".ToCharArray());w.Write(36+N*4);w.Write("WAVEfmt ".ToCharArray());w.Write(16);w.Write((short)1);w.Write((short)2);w.Write(R);w.Write(R*4);w.Write((short)4);w.Write((short)16);w.Write("data".ToCharArray());w.Write(N*4); for(int i=0;i<N;i++){ double e=fadeOut>0?Math.Min(1,(N-i)/(fadeOut*R)):1; foreach(float v in new[]{L[i],Rr[i]}){ double y=v*g*e; y=Math.Abs(y)<.6?y:Math.Sign(y)*(.6+.38*Math.Tanh((Math.Abs(y)-.6)/.38)); pk=Math.Max(pk,Math.Abs(y)); w.Write((short)(y*32700)); } } } return Path.GetFileName(f)+" "+(N/(double)R).ToString("0.0")+"s rms "+rms.ToString("0.000")+" peak "+pk.ToString("0.00")+"\n"; }
+ public static string Crowd(string o,double rms){ d=new Random(5); New(13.5,true); for(int i=0;i<34;i++) Clapper(U(0,13),U(4,13.4),.16); for(int i=0;i<62;i++) Voice(U(0,13.5),F0(),U(.6,1.5),U(.05,.16),U(-.9,.9),K()); for(int i=0;i<9;i++) Whistle(i*1.5+U(0,.9),U(.05,.11),U(-.9,.9),d.Next(3)); Air(.75,.80); return Save(o,rms,0); }
+ public static string Cheer(string o,double rms,double len){ d=new Random(11); New(len,true); for(int i=0;i<70;i++) Clapper(0,len,.22); for(int i=0;i<(int)(len*17);i++) Voice(U(0,len),F0(),U(.6,1.7),U(.07,.22),U(-.95,.95),K()); for(int i=0;i<(int)(len*1.7);i++) Whistle(i/1.7+U(0,.4),U(.08,.20),U(-.9,.9),d.Next(3)); Air(.70,.80); return Save(o,rms,0); }
+ public static string Roar(string o,double rms,double len,int seed){ d=new Random(seed); New(len,false); for(int i=0;i<75;i++){ double t=.03+Math.Pow(d.NextDouble(),2.4)*len*.55; Voice(t,F0(),U(.8,1.9),U(.10,.30)*(1-.5*t/len),U(-.95,.95),K()); } for(int i=0;i<60;i++) Clapper(U(.2,.8),U(len*.5,len*.95),.24); for(int i=0;i<7;i++) Whistle(.25+i*len*.10+U(0,.25),U(.15,.32)*(1-.06*i),U(-.8,.8),d.Next(3)); Air(.65,.80); return Save(o,rms,1.3); } }

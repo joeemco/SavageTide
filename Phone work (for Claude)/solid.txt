@@ -1,0 +1,66 @@
+    // ---------------------------------------------------------------- the road in the sky is hard!
+
+    const float WaitAfterCrash = 2f; // seconds you wait after you hit the road
+
+    // Did I drive or fly into the road (not through the front door)?
+    bool HitSky(Vector3 spot)
+    {
+        if (skyFree > 0f) return false;
+        foreach (SkyTrack one in map.skies)
+        {
+            if (distance < one.distance - 12f || distance > one.end + 24f || !one.Touches(spot + Vector3.up * 0.5f)) continue;
+            wait = WaitAfterCrash;
+            velocity = Vector3.zero;
+            speed = 0f;
+            upSpeed = 0f;
+            boosting = false;
+            trick = 0;
+            tilt = roll = 0f;
+            Tell("road");
+            return true;
+        }
+        return false;
+    }
+
+    // You wait, and then you come back right next to the road. Never further than where you crashed!
+    void WaitForStart(float dt)
+    {
+        wait -= dt;
+        Vector3 spot = transform.position;
+        float surface = Surface(spot, out _);
+        upSpeed -= gravity * dt;
+        spot.y = Mathf.Max(surface, spot.y + upSpeed * dt);
+        if (spot.y <= surface) upSpeed = 0f;
+        transform.position = spot;
+        Show(dt);
+        if (wait > 0f) return;
+
+        float width = route.Width(distance) - 2.2f;
+        for (float back = 0f; back < 130f; back += 3f)
+            for (float away = 0f; away < width * 2f; away += 0.5f)
+                foreach (int hand in new[] { 1, -1 })
+                {
+                    float d = Mathf.Max(5f, distance - back), s = side + away * hand;
+                    if (Mathf.Abs(s) > width || !Free(d, s)) continue;
+                    float full = boost;
+                    inAir = false;
+                    airTime = upSpeed = 0f;
+                    PutAt(route, map, d, s);
+                    boost = full;
+                    Tell("back");
+                    return;
+                }
+    }
+
+    // Is there nothing in the way here, and also not in the next 26 metres?
+    bool Free(float d, float s)
+    {
+        for (float more = -2f; more <= 26f; more += 2f)
+        {
+            Vector3 spot = route.At(d + more, s);
+            foreach (SkyTrack one in map.skies) if (d + more > one.distance - 14f && d < one.end + 24f && one.Above(spot)) return false;
+            foreach (Block block in map.blocks) if (Mathf.Abs(block.distance - d - more) < 8f && new Vector2(block.spot.x - spot.x, block.spot.z - spot.z).magnitude < block.size + 1.8f) return false;
+        }
+        return true;
+    }
+

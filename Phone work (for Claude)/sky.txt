@@ -1,0 +1,72 @@
+    // ---------------------------------------------------------------- the roads in the sky
+
+    // Do I drive onto a road in the sky right now?
+    bool FindSky()
+    {
+        if (inAir) return false;
+        foreach (SkyTrack one in map.skies)
+        {
+            float along = distance - one.distance;
+            if (along < 0f || along > 5f || Mathf.Abs(side - one.side) > SkyTrack.HalfWide + 0.4f || speed < 6f) continue;
+            sky = one;
+            skyAt = along;
+            skySide = Mathf.Clamp(side - one.side, -3.3f, 3.3f);
+            skySpeed = Mathf.Max(speed, 24f);
+            Tell("sky");
+            return true;
+        }
+        return false;
+    }
+
+    // On the road we follow its points. The water jet keeps you on it, also when you hang upside down!
+    void StepSky(float dt)
+    {
+        steerNow = Mathf.MoveTowards(steerNow, steer, dt * 5f);
+        boosting = wantBoost && boost > 0.01f;
+        if (boosting) boost = Mathf.Max(0f, boost - dt * 0.30f);
+        float top = Mathf.Max(topSpeed * slow * 1.12f, 34f) * (boosting ? 1.22f : 1f);
+        skySpeed = Mathf.MoveTowards(skySpeed, top, dt * (skySpeed < top ? 13f : 8f));
+        skySide = Mathf.Clamp(skySide + steerNow * 8f * dt, -3.3f, 3.3f);
+        float before = skyAt;
+        skyAt += skySpeed * dt;
+        sky.At(Mathf.Min(skyAt, sky.Length), out Vector3 spot, out Vector3 ahead, out Vector3 up);
+        Vector3 right = Vector3.Cross(up, ahead);
+        transform.SetPositionAndRotation(spot + right * skySide + up * 0.3f, Quaternion.LookRotation(ahead, up));
+        velocity = ahead * skySpeed;
+        speed = skySpeed;
+        distance = Mathf.Lerp(sky.distance, sky.end, skyAt / sky.Length);
+        inAir = false;
+        airTime = 0f;
+        roll = Mathf.Lerp(roll, -steerNow * 20f, 1f - Mathf.Exp(-7f * dt));
+        tilt = Mathf.Lerp(tilt, boosting ? -4f : 0f, 1f - Mathf.Exp(-7f * dt));
+        model.localRotation = Quaternion.Euler(tilt, steerNow * 5f, roll);
+        model.localPosition = Vector3.zero;
+        rider.lean = steerNow;
+        rider.air = Mathf.MoveTowards(rider.air, 0.35f, dt * 3f);
+        rider.tuck = Mathf.MoveTowards(rider.tuck, 1f, dt * 4f);
+        if (isYou)
+            foreach (Coin coin in map.coins)
+            {
+                if (coin.sky != sky || coin.taken || coin.metres < before - 1f || coin.metres > skyAt + 1f || Mathf.Abs(skySide) > 2.6f) continue;
+                coin.taken = true;
+                coin.model.gameObject.SetActive(false);
+                coins += 10;
+                Tell("coin");
+            }
+        if (skyAt < sky.Length) return;
+
+        // The end of the road: back to the water, or flying!
+        bool fly = sky.jump;
+        sky = null;
+        heading = Mathf.Atan2(ahead.x, ahead.z) * Mathf.Rad2Deg;
+        velocity = new Vector3(ahead.x, 0f, ahead.z).normalized * skySpeed;
+        hint = Mathf.RoundToInt(distance / Route.Step);
+        distance = route.Find(transform.position, ref hint, out side);
+        lastSurface = Surface(transform.position, out _);
+        inAir = fly || transform.position.y > lastSurface + 1f;
+        upSpeed = fly ? 7.5f : 0f;
+        stunts++;
+        boost = 1f;
+        Tell("stunt");
+    }
+
