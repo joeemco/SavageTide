@@ -1,0 +1,4 @@
+# The website needs the real pictures, and GitHub Pages can not read LFS
+* -filter -diff -merge
+*.png binary
+*.jpg binary
