@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.Threading.Tasks;
 using TMPro;
 using UnityEngine;
 using UnityEngine.SceneManagement;
@@ -166,6 +167,7 @@ public class MainMenu : MonoBehaviour
         Ui.Button(to, new Vector2(1f, 0f), new Vector2(-40f, 122f), new Vector2(300f, 76f), "LOOK: " + Looks.Name, 36f, Ui.Dark, Ui.Line, () => { Click(); Looks.Next(); Home(); }); // LOW is fast, ULTRA is the most beautiful
         Ui.Button(to, new Vector2(1f, 0f), new Vector2(-40f, 208f), new Vector2(300f, 76f), "FRAMES: " + Looks.Frames, 36f, Ui.Dark, Ui.Gold, () => { Click(); Looks.NextFrames(); Home(); }); // 60 = smooth, 30 = saves the battery
         if (Looks.Level > 1) Ui.Button(to, new Vector2(1f, 0f), new Vector2(-40f, 294f), new Vector2(300f, 76f), "BLUR: " + Looks.BlurName, 36f, Ui.Dark, Ui.Soft, () => { Click(); Looks.NextBlur(); Home(); });
+        if (ClaimCode.Ready) Ui.Button(to, new Vector2(1f, 0f), new Vector2(-40f, 380f), new Vector2(300f, 90f), "SUI WALLET", 40f, Ui.Line, Ui.Dark, () => { Click(); SuiWallet.Say = ""; Sui(); }); // coins become test USDC, and that becomes jet skis
         if (TouchButtons.Use) Ui.Button(to, new Vector2(0f, 0.5f), new Vector2(402f, -290f), new Vector2(302f, 100f), TouchButtons.Tilt ? "STEER: TILT" : "STEER: BUTTONS", 40f, Ui.Dark, Ui.Gold, () => { Click(); Controls(); });
         else Ui.Button(to, new Vector2(0f, 0.5f), new Vector2(402f, -290f), new Vector2(302f, 100f), "STOP", 40f, Ui.Dark, Ui.Soft, Application.Quit);
     }
@@ -180,6 +182,111 @@ public class MainMenu : MonoBehaviour
     }
 
     void LoadRace() { SceneManager.LoadScene("Race"); }
+
+    // Your wallet on Sui (testnet, so play money): race coins become test USDC, and with that you buy special jet skis.
+    public void Sui() { DrawSui(); LookAtSui(); }
+
+    async void LookAtSui()
+    {
+        try { await SuiWallet.Look(); } catch (System.Exception problem) { SuiWallet.Say = SuiWallet.Simple(problem.Message); }
+        if (this == null || SuiWallet.Busy) return; // you left the menu
+        if (pageName == "Sui") DrawSui(); else if (pageName == "Shop" && looking >= SuiWallet.FirstSki) Shop();
+    }
+
+    void DrawSui()
+    {
+        Transform to = NewPage("Sui");
+        Ui.Full(to, new Color(0f, 0.03f, 0.06f, 0.45f)).transform.SetAsFirstSibling();
+        Title(to, "SUI WALLET");
+        if (!SuiWallet.Have)
+        {
+            Image big = Ui.Box(to, Middle, new Vector2(0f, 10f), new Vector2(1100f, 480f), Ui.Dark, "New Wallet");
+            Ui.Box(big.transform, new Vector2(0.5f, 1f), Vector2.zero, new Vector2(1100f, 8f), Ui.Line);
+            Ui.Text(big.transform, new Vector2(0.5f, 1f), new Vector2(0f, -40f), new Vector2(1000f, 80f), "YOUR OWN WALLET IN THE GAME", 60f, Color.white);
+            Ui.Text(big.transform, new Vector2(0.5f, 1f), new Vector2(0f, -140f), new Vector2(960f, 150f), "Swap your race coins for test USDC and buy jet skis that are really yours on Sui.\nIt is TESTNET: play money. Never send real money to this wallet.", 34f, Ui.Soft, TextAlignmentOptions.Center, false);
+            Ui.Button(big.transform, new Vector2(0.5f, 0f), new Vector2(0f, 40f), new Vector2(620f, 120f), "MAKE MY WALLET", 56f, Ui.Line, Ui.Dark, () => { Click(); SuiWallet.Make(); Sui(); });
+            return;
+        }
+
+        Image mine = Ui.Box(to, new Vector2(0f, 1f), new Vector2(60f, -160f), new Vector2(760f, 640f), Ui.Dark, "My Wallet");
+        Ui.Box(mine.transform, new Vector2(0.5f, 1f), Vector2.zero, new Vector2(760f, 8f), Ui.Line);
+        Transform left = mine.transform;
+        Ui.Text(left, new Vector2(0f, 1f), new Vector2(30f, -28f), new Vector2(430f, 56f), SuiWallet.Short, 38f, Color.white, TextAlignmentOptions.Left, false);
+        Ui.Button(left, new Vector2(1f, 1f), new Vector2(-24f, -24f), new Vector2(250f, 66f), "COPY", 36f, new Color(0.16f, 0.24f, 0.32f), Color.white, () => { Click(); GUIUtility.systemCopyBuffer = SuiWallet.Address; SuiSay("Your address is copied."); });
+        Ui.Text(left, new Vector2(0f, 1f), new Vector2(30f, -120f), new Vector2(700f, 130f), (SuiWallet.Fresh ? SuiWallet.Money2(SuiWallet.MyUsdc) : "...") + "<size=45%>  TEST USDC</size>", 116f, Ui.Gold, TextAlignmentOptions.Left);
+        Ui.Text(left, new Vector2(0f, 1f), new Vector2(30f, -262f), new Vector2(700f, 50f), (SuiWallet.Fresh ? SuiWallet.Sui3(SuiWallet.MySui) : "...") + " TEST SUI" + (SuiWallet.Fresh && !SuiWallet.CanPayNetwork ? "   (you need a little for the network)" : ""), 34f, Ui.Soft, TextAlignmentOptions.Left, false);
+        bool dry = SuiWallet.Fresh && !SuiWallet.CanPayNetwork;
+        Ui.Button(left, new Vector2(0f, 1f), new Vector2(30f, -340f), new Vector2(700f, 96f), "GET FREE TEST SUI", 46f, dry ? Ui.Line : new Color(0.16f, 0.24f, 0.32f), dry ? Ui.Dark : Color.white, () => { Click(); GUIUtility.systemCopyBuffer = SuiWallet.Address; SuiSay("Your address is copied. Paste it on the page, then come back and press LOOK AGAIN."); Application.OpenURL("https://faucet.sui.io/?address=" + SuiWallet.Address); });
+        Ui.Button(left, new Vector2(0f, 1f), new Vector2(30f, -452f), new Vector2(340f, 80f), "LOOK AGAIN", 38f, new Color(0.16f, 0.24f, 0.32f), Color.white, () => { Click(); SuiSay("Asking Sui..."); LookAtSui(); });
+        Ui.Button(left, new Vector2(1f, 1f), new Vector2(-30f, -452f), new Vector2(340f, 80f), "SECRET KEY", 38f, new Color(0.16f, 0.24f, 0.32f), Ui.Soft, () => { Click(); ShowSecret(); });
+        Ui.Text(left, new Vector2(0f, 1f), new Vector2(30f, -552f), new Vector2(700f, 70f), "Testnet = play money. Delete the game and this wallet is gone, unless you keep the secret key.", 27f, Ui.Soft, TextAlignmentOptions.Left, false);
+
+        Image swap = Ui.Box(to, new Vector2(0f, 1f), new Vector2(850f, -160f), new Vector2(1010f, 640f), Ui.Dark, "Swap");
+        Ui.Box(swap.transform, new Vector2(0.5f, 1f), Vector2.zero, new Vector2(1010f, 8f), Ui.Gold);
+        Transform right = swap.transform;
+        Ui.Text(right, new Vector2(0f, 1f), new Vector2(34f, -26f), new Vector2(900f, 70f), "SWAP RACE COINS", 56f, Color.white, TextAlignmentOptions.Left);
+        bool can = SuiWallet.Fresh && !SuiWallet.Busy && SuiWallet.ShopKnown && SuiWallet.CanPayNetwork;
+        if (ClaimCode.Last != "")
+        {
+            ClaimCode.Read(ClaimCode.Last, out ulong wait, out _, out _);
+            Ui.Text(right, new Vector2(0f, 1f), new Vector2(34f, -130f), new Vector2(940f, 110f), wait + " race coins are on their way. Your swap is not finished yet.", 40f, Ui.Soft, TextAlignmentOptions.Left, false);
+            Ui.Button(right, new Vector2(0f, 1f), new Vector2(34f, -270f), new Vector2(940f, 130f), SuiWallet.Busy ? "WAIT..." : "FINISH MY SWAP", 58f, Ui.Gold, Ui.Dark, () => Swap(0)).interactable = can;
+        }
+        else
+        {
+            int[] many = { 500, 1000, 4000 };
+            for (int i = 0; i < many.Length; i++)
+            {
+                int coins = many[i];
+                float y = -122f - i * 128f;
+                Ui.Text(right, new Vector2(0f, 1f), new Vector2(34f, y), new Vector2(560f, 108f), coins + "<size=50%><color=#ADCCE6>  =  " + SuiWallet.Money2((ulong)coins * (SuiWallet.PerCoin > 0 ? SuiWallet.PerCoin : 500)) + " TEST USDC</color></size>", 78f, Ui.Gold, TextAlignmentOptions.Left);
+                Ui.Button(right, new Vector2(1f, 1f), new Vector2(-34f, y), new Vector2(350f, 108f), SuiWallet.Busy ? "WAIT..." : Save.Now.coins < coins ? "TOO FEW" : "SWAP", 50f, Ui.Gold, Ui.Dark, () => Swap(coins)).interactable = can && Save.Now.coins >= coins;
+            }
+        }
+        string say = SuiWallet.Say != "" ? SuiWallet.Say : !SuiWallet.Fresh ? "Asking Sui..." : !SuiWallet.ShopKnown ? "The shop on Sui is not open yet. Your wallet is ready for it." : !SuiWallet.CanPayNetwork ? "First get free test SUI. Then you can swap." : "";
+        Ui.Text(right, new Vector2(0f, 0f), new Vector2(34f, 24f), new Vector2(940f, 100f), say, 34f, Color.white, TextAlignmentOptions.Left, false).name = "Say";
+        Ui.Button(to, new Vector2(1f, 0f), new Vector2(-60f, 40f), new Vector2(620f, 110f), "SUI JET SKIS", 56f, Ui.Line, Ui.Dark, () => { Click(); SuiWallet.Say = ""; ShowVehicle(SuiWallet.FirstSki); Shop(); });
+    }
+
+    void SuiSay(string words)
+    {
+        SuiWallet.Say = words;
+        if (pageName == "Sui") DrawSui();
+    }
+
+    void ShowSecret()
+    {
+        Transform to = NewPage("Secret");
+        Ui.Full(to, new Color(0f, 0.03f, 0.06f, 0.6f)).transform.SetAsFirstSibling();
+        Ui.Text(to, new Vector2(0f, 1f), new Vector2(60f, -36f), new Vector2(1000f, 100f), "SECRET KEY", 84f, Color.white, TextAlignmentOptions.Left);
+        Ui.Text(to, Middle, new Vector2(0f, 120f), new Vector2(1400f, 260f), "With this key you can open your wallet on another phone, or in a Sui wallet like Slush.\nWhoever has it, has your jet skis. Never show it in a video or a chat!", 44f, Color.white, TextAlignmentOptions.Center, false);
+        Ui.Button(to, Middle, new Vector2(0f, -110f), new Vector2(700f, 120f), "COPY MY SECRET KEY", 52f, Ui.Fire, Ui.Dark, () => { Click(); GUIUtility.systemCopyBuffer = SuiWallet.Secret; SuiWallet.Say = "Your secret key is copied. Put it in a safe place."; DrawSui(); });
+        Ui.Button(to, new Vector2(0f, 0f), new Vector2(60f, 40f), new Vector2(300f, 90f), "BACK", 48f, Ui.Dark, Color.white, () => { Click(); DrawSui(); });
+    }
+
+    async void Swap(int coins)
+    {
+        Click();
+        Task<bool> work = SuiWallet.Swap(coins);
+        SuiSay(SuiWallet.Busy ? "Swapping on Sui. This takes a few seconds..." : SuiWallet.Say);
+        bool good = await work;
+        if (this == null) return;
+        sounds.PlayOneShot(good ? buy : no, good ? 0.6f : 0.4f);
+        if (pageName == "Sui") DrawSui();
+    }
+
+    async void BuySui(int model)
+    {
+        Click();
+        Task<bool> work = SuiWallet.Buy(model);
+        if (SuiWallet.Busy) SuiWallet.Say = "Buying on Sui. This takes a few seconds...";
+        Shop();
+        bool good = await work;
+        if (this == null) return;
+        if (good && Save.Now.owned.Contains(SuiWallet.FirstSki + model)) { Save.Now.vehicle = SuiWallet.FirstSki + model; Save.Now.Write(); }
+        sounds.PlayOneShot(good ? buy : no, good ? 0.6f : 0.4f);
+        if (pageName == "Shop") Shop();
+    }
 
     // Only on a phone: tilt or buttons?
     public void Controls()
@@ -347,15 +454,18 @@ public class MainMenu : MonoBehaviour
         Title(to, "SHOP");
         Save save = Save.Now;
         List<VehicleInfo> vehicles = GameData.Vehicles;
-        for (int i = 0; i < vehicles.Count; i++)
+        bool onSui = looking >= SuiWallet.FirstSki; // the shop has two shelves: for race coins, and on Sui
+        int first = onSui ? SuiWallet.FirstSki : 0;
+        if (ClaimCode.Ready) Ui.Button(to, new Vector2(0f, 1f), new Vector2(440f, -44f), new Vector2(380f, 84f), onSui ? "NORMAL SHOP" : "SUI JET SKIS", 42f, Ui.Line, Ui.Dark, () => { Click(); SuiWallet.Say = ""; ShowVehicle(onSui ? 0 : SuiWallet.FirstSki); Shop(); if (!onSui) LookAtSui(); });
+        for (int i = first; i < first + 4; i++)
         {
             int number = i;
             bool mine = save.owned.Contains(i);
             Color colour = i == looking ? new Color(0.08f, 0.34f, 0.52f, 0.95f) : Ui.Dark;
-            Button row = Ui.Button(to, new Vector2(0f, 1f), new Vector2(60f, -150f - i * 82f), new Vector2(760f, 74f), "", 10f, colour, Color.white, () => { Click(); ShowVehicle(number); Shop(); });
+            Button row = Ui.Button(to, new Vector2(0f, 1f), new Vector2(60f, -150f - (i - first) * 82f), new Vector2(760f, 74f), "", 10f, colour, Color.white, () => { Click(); ShowVehicle(number); Shop(); });
             Ui.Box(row.transform, new Vector2(0f, 0.5f), Vector2.zero, new Vector2(12f, 74f), vehicles[i].paint);
             Ui.Text(row.transform, new Vector2(0f, 0.5f), new Vector2(34f, 0f), new Vector2(440f, 62f), vehicles[i].name.ToUpper(), 42f, Color.white, TextAlignmentOptions.Left);
-            Ui.Text(row.transform, new Vector2(1f, 0.5f), new Vector2(-24f, 0f), new Vector2(260f, 62f), i == save.vehicle ? "YOUR RIDE" : mine ? "YOURS" : vehicles[i].price.ToString(), 36f, i == save.vehicle ? Ui.Line : mine ? Ui.Soft : Ui.Gold, TextAlignmentOptions.Right);
+            Ui.Text(row.transform, new Vector2(1f, 0.5f), new Vector2(-24f, 0f), new Vector2(260f, 62f), i == save.vehicle ? "YOUR RIDE" : mine ? "YOURS" : onSui ? SuiPrice(i) : vehicles[i].price.ToString(), 36f, i == save.vehicle ? Ui.Line : mine ? Ui.Soft : Ui.Gold, TextAlignmentOptions.Right);
         }
 
         VehicleInfo info = vehicles[looking];
@@ -377,10 +487,30 @@ public class MainMenu : MonoBehaviour
             up.interactable = owned && !full && save.coins >= price;
         }
 
+        if (onSui && !owned) { SuiButton(to); return; }
         string words = !owned ? "BUY  " + info.price : looking == save.vehicle ? "YOU RIDE THIS ONE" : "RIDE THIS ONE";
         Button main = Ui.Button(to, new Vector2(1f, 0f), new Vector2(-60f, 40f), new Vector2(620f, 120f), words, 56f, owned ? Ui.Line : Ui.Gold, Ui.Dark, BuyOrRide);
         main.interactable = owned ? looking != save.vehicle : save.coins >= info.price;
         if (!owned && save.coins < info.price) Ui.Text(to, new Vector2(1f, 0f), new Vector2(-60f, 168f), new Vector2(620f, 44f), $"{info.price - save.coins} more coins, then it is yours", 32f, Ui.Soft);
+    }
+
+    static string SuiPrice(int vehicle)
+    {
+        int model = vehicle - SuiWallet.FirstSki;
+        if (model >= SuiWallet.Models.Count) return "ON SUI";
+        return SuiWallet.Models[model].made >= SuiWallet.Models[model].most ? "SOLD OUT" : SuiWallet.Money2(SuiWallet.Models[model].price) + " USDC";
+    }
+
+    // The big button for a jet ski on Sui that is not yours yet
+    void SuiButton(Transform to)
+    {
+        int model = looking - SuiWallet.FirstSki;
+        bool known = model < SuiWallet.Models.Count, enough = known && SuiWallet.MyUsdc >= SuiWallet.Models[model].price && SuiWallet.CanPayNetwork;
+        string words = SuiWallet.Busy ? "WAIT..." : !SuiWallet.Have ? "MAKE A WALLET" : !known ? "OPENS SOON" : enough ? "BUY  " + SuiPrice(looking) : "SWAP COINS FIRST";
+        Button big = Ui.Button(to, new Vector2(1f, 0f), new Vector2(-60f, 40f), new Vector2(620f, 120f), words, 56f, Ui.Gold, Ui.Dark, () => { if (SuiWallet.Have && enough) BuySui(model); else { Click(); SuiWallet.Say = ""; Sui(); } });
+        big.interactable = !SuiWallet.Busy && (!SuiWallet.Have || known);
+        string say = SuiWallet.Say != "" ? SuiWallet.Say : known ? $"{SuiWallet.Models[model].most - SuiWallet.Models[model].made} of {SuiWallet.Models[model].most} left" : "Testnet: play money";
+        Ui.Text(to, new Vector2(1f, 0f), new Vector2(-60f, 168f), new Vector2(900f, 84f), say, 32f, Color.white, TextAlignmentOptions.BottomRight, false);
     }
 
     void BuyOrRide()
@@ -388,6 +518,7 @@ public class MainMenu : MonoBehaviour
         Save save = Save.Now;
         if (!save.owned.Contains(looking))
         {
+            if (looking >= SuiWallet.FirstSki) return; // these are only for test USDC
             if (!save.Pay(GameData.Vehicles[looking].price)) { sounds.PlayOneShot(no, 0.4f); return; }
             save.owned.Add(looking);
         }

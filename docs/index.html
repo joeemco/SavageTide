@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SAVAGE TIDE | Yeti jet ski racing on Sui</title>
+<meta name="description" content="Race Lofi the Yeti through ice, jungle and lava. Swap race coins for testnet USDC inside the game and buy Lofi jet skis that are real objects on Sui.">
+<meta property="og:title" content="SAVAGE TIDE">
+<meta property="og:description" content="7 yetis. 5 places. 1 gold medal. Free Android game with jet skis on Sui testnet.">
+<meta property="og:image" content="https://joeemco.github.io/SavageTide/img/cover.jpg">
+<link rel="icon" href="img/cover.jpg">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Gluten:wght@600;800;900&family=Lexend:wght@400;500;700&display=swap">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<a class="skip" href="#main">Skip to the page</a>
+
+<header class="top">
+  <a class="logo" href="#main">Savage Tide</a>
+  <nav aria-label="Main">
+    <a href="#places">Places</a>
+    <a href="#coins">Coins</a>
+    <a href="#shop">Jet skis</a>
+    <a href="#garage">Garage</a>
+  </nav>
+  <div id="wallet"><button class="btn small white" type="button" id="connect-wait" disabled>Wallet…</button></div>
+</header>
+
+<main id="main">
+  <section class="hero">
+    <div class="hero-words">
+      <h1><span>Savage</span><span>Tide</span></h1>
+      <p class="lead">Lofi the Yeti has a jet ski and no brakes he likes to use. Race six other yetis through ice caves, jungle and lava.</p>
+      <div class="row">
+        <a class="btn yellow big" data-apk href="https://github.com/joeemco/SavageTide/releases/latest/download/SavageTide.apk">Download for Android</a>
+        <a class="btn white big" href="#shop">See the jet skis</a>
+      </div>
+      <p class="facts">Free. 45 MB. Android 8 or newer.</p>
+    </div>
+    <div class="hero-art">
+      <img class="frame" src="img/stadium.jpg" width="1600" height="720" alt="Lofi races into the Yeti Stadium, full of cheering yetis">
+      <img class="lofi" src="img/lofi-hero.png" width="870" height="545" alt="Lofi the Yeti on his orange jet ski, number 27">
+    </div>
+  </section>
+
+  <div class="tape" aria-hidden="true"><div><span>7 yetis</span><span>5 places</span><span>1 gold medal</span><span>loops in the sky</span><span>race with friends</span><span>7 yetis</span><span>5 places</span><span>1 gold medal</span><span>loops in the sky</span><span>race with friends</span></div></div>
+
+  <section id="places" class="places">
+    <h2>One race, five places</h2>
+    <div class="mosaic">
+      <figure class="p1"><img loading="lazy" src="img/volcano.jpg" width="1600" height="720" alt="Racing past a lava waterfall"><figcaption>Volcano Pass</figcaption></figure>
+      <figure class="p2"><img loading="lazy" src="img/arctic.jpg" width="1600" height="720" alt="The start of the race between ice mountains"><figcaption>Arctic Start</figcaption></figure>
+      <figure class="p3"><img loading="lazy" src="img/cave.jpg" width="1600" height="720" alt="Inside the blue crystal cave"><figcaption>Crystal Cave</figcaption></figure>
+      <figure class="p4"><img loading="lazy" src="img/jungle.jpg" width="1600" height="720" alt="Green jungle with palm trees and a loop in the sky"><figcaption>Lost Jungle</figcaption></figure>
+      <figure class="p5"><img loading="lazy" src="img/stadium.jpg" width="1600" height="720" alt="The finish in the Yeti Stadium"><figcaption>Yeti Stadium</figcaption></figure>
+    </div>
+  </section>
+
+  <section id="coins" class="coins">
+    <div class="how">
+      <h2>Turn race coins into jet skis</h2>
+      <ol>
+        <li><b>Race.</b> Pick up coins and win prizes in the game.</li>
+        <li><b>Tap SUI WALLET.</b> The game makes your own testnet wallet, right on your phone.</li>
+        <li><b>Swap.</b> 1000 race coins become 0.50 testnet USDC. The shop on Sui checks the game's signature first.</li>
+        <li><b>Buy and ride.</b> The jet ski lands in your wallet as your own object, and you race on it.</li>
+      </ol>
+    </div>
+    <figure class="shot"><img src="img/in-game.jpg" width="1280" height="576" loading="lazy" alt="The Sui shop inside the game, with Lofi on the Lava King"><figcaption>The Sui shop inside the game. Testnet money is play money: it is free and has no real value.</figcaption></figure>
+  </section>
+
+  <section id="shop" class="shop">
+    <div class="shop-head">
+      <h2>Lofi jet skis</h2>
+      <p>Every one is a numbered object on Sui testnet. Keep it, or send it to a friend. Buy them in the game with race coins, or here with your own Sui wallet.</p>
+      <p class="purse" id="purse" hidden></p>
+    </div>
+    <div class="skis" id="skis"></div>
+    <p class="say" id="shop-say" role="status"></p>
+  </section>
+
+  <section id="garage" class="garage">
+    <h2>Your garage</h2>
+    <form class="look" id="look"><label for="who">Your wallet address (press COPY in the game's SUI WALLET)</label><div class="row"><input id="who" placeholder="0x…" spellcheck="false" autocomplete="off"><button class="btn white" type="submit">Show my jet skis</button></div></form>
+    <p id="garage-empty">Or connect your wallet to see your jet skis.</p>
+    <div class="mine" id="mine"></div>
+  </section>
+
+  <section id="install" class="install">
+    <div>
+      <h2>Put it on your phone</h2>
+      <ol>
+        <li>Open this page on your Android phone and download the file.</li>
+        <li>Tap the file. If Android asks, allow your browser to install it.</li>
+        <li>Open SAVAGE TIDE and pick tilt or buttons.</li>
+      </ol>
+      <a class="btn yellow big" data-apk href="https://github.com/joeemco/SavageTide/releases/latest/download/SavageTide.apk">Download SavageTide.apk</a>
+      <p class="say" id="apk-say"></p>
+    </div>
+    <img src="img/cover.jpg" loading="lazy" width="1024" height="1024" alt="SAVAGE TIDE cover: Lofi the Yeti on a jet ski at sunset">
+  </section>
+
+  <section class="chain">
+    <h2>What runs on Sui</h2>
+    <dl>
+      <div><dt>Move package</dt><dd id="pkg">Not on testnet yet</dd></div>
+      <div><dt>Shop object</dt><dd id="shopid">Not open yet</dd></div>
+      <div><dt>USDC left in the shop</dt><dd id="left">–</dd></div>
+      <div><dt>Code</dt><dd><a href="https://github.com/joeemco/SavageTide">github.com/joeemco/SavageTide</a></dd></div>
+    </dl>
+  </section>
+</main>
+
+<footer>
+  <p>Made for the <a href="https://hackathon.lofitheyeti.com/">CLAY Hackathon</a>. Code like a yeti.</p>
+  <p>SAVAGE TIDE is a fan game. Lofi the Yeti belongs to its owners.</p>
+</footer>
+
+<script type="module" src="app.js"></script>
+</body>
+</html>

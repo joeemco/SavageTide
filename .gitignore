@@ -112,3 +112,10 @@ InitTestScene*.unity*
 
 # Auto-generated cache in Assets folder
 /[Aa]ssets/[Ss]ceneDependencyCache*
+
+# The secret stamp of the game. NEVER put this on GitHub!
+GameKey.txt
+GameKey.txt.meta
+
+# Sui Move
+/move/**/build/
