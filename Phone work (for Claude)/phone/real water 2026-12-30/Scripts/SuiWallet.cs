@@ -23,10 +23,11 @@ public static class SuiWallet
     public static string Say = "";
     public static readonly List<Model> Models = new List<Model>();
     static List<SuiThing> suiCoins = new List<SuiThing>(), usdcCoins = new List<SuiThing>();
-    static ulong gasPrice = 1000, shopVersion;
+    static ulong gasPrice = 1000, shopVersion, coinSui, pocketSui, epoch; // pocket = your "address balance", the faucet pays into that
+    static string chain = "";
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
-    static void Forget() { MySui = MyUsdc = ShopUsdc = PerCoin = shopVersion = 0; Fresh = Busy = ShopOpen = false; Say = ""; Models.Clear(); suiCoins.Clear(); usdcCoins.Clear(); address = null; }
+    static void Forget() { MySui = MyUsdc = ShopUsdc = PerCoin = shopVersion = coinSui = pocketSui = 0; Fresh = Busy = ShopOpen = false; Say = ""; Models.Clear(); suiCoins.Clear(); usdcCoins.Clear(); address = null; }
 
     // ------------------------------------------------ the key
     static string KeyName { get { return Save.slot == "test" ? "sui wallet test" : "sui wallet"; } } // tests never touch your real wallet
@@ -83,9 +84,9 @@ public static class SuiWallet
     // ------------------------------------------------ asking Sui
     [Serializable] public class Answer { public Data data; public Error[] errors; }
     [Serializable] public class Error { public string message; }
-    [Serializable] public class Data { public Person address; public Epoch epoch; public Thing shop; public Sent simulateTransaction, executeTransaction; public Sent2 transaction; }
+    [Serializable] public class Data { public string chainIdentifier; public Person address; public Epoch epoch; public Thing shop; public Sent simulateTransaction, executeTransaction; public Sent2 transaction; }
     [Serializable] public class Person { public Money sui, usdc; public Things suiCoins, usdcCoins, skis; }
-    [Serializable] public class Money { public string totalBalance; }
+    [Serializable] public class Money { public string addressBalance; }
     [Serializable] public class Things { public Thing[] nodes; }
     [Serializable] public class Thing { public string address, digest; public ulong version; public Owner owner; public Move asMoveObject; public Inside contents; }
     [Serializable] public class Owner { public ulong initialSharedVersion; }
@@ -93,7 +94,7 @@ public static class SuiWallet
     [Serializable] public class Inside { public Fields json; }
     [Serializable] public class Fields { public string balance, model, number, money, per_coin; public bool open; public ModelFields[] models; }
     [Serializable] public class ModelFields { public string name, price, most, made; }
-    [Serializable] public class Epoch { public string referenceGasPrice; }
+    [Serializable] public class Epoch { public string referenceGasPrice; public ulong epochId; }
     [Serializable] public class Sent { public Effects effects; }
     [Serializable] public class Sent2 { public string digest; }
     [Serializable] public class Effects { public string status, digest; public Problem executionError; }
@@ -140,14 +141,17 @@ public static class SuiWallet
     public static async Task LookAt(string who)
     {
         string coin = "{nodes{address version digest contents{json}}}";
-        string query = "query($a:SuiAddress!,$u:String!){ epoch{referenceGasPrice} address(address:$a){ sui:balance(coinType:\"0x2::sui::SUI\"){totalBalance} usdc:balance(coinType:$u){totalBalance}"
+        string query = "query($a:SuiAddress!){ chainIdentifier epoch{epochId referenceGasPrice} address(address:$a){ sui:balance(coinType:\"0x2::sui::SUI\"){addressBalance}"
             + " suiCoins:objects(first:10,filter:{type:\"0x2::coin::Coin<0x2::sui::SUI>\"})" + coin + " usdcCoins:objects(first:40,filter:{type:\"0x2::coin::Coin<" + Usdc + ">\"})" + coin
             + (ShopKnown ? " skis:objects(first:50,filter:{type:\"" + Place.package + "::tide::Jetski\"}){nodes{address contents{json}}}" : "") + " }"
             + (ShopKnown ? " shop:object(address:\"" + Place.shop + "\"){owner{... on Shared{initialSharedVersion}} asMoveObject{contents{json}}}" : "") + " }";
-        Data data = await Ask(query, "{\"a\":" + Q(who) + ",\"u\":" + Q(Usdc) + "}");
+        Data data = await Ask(query, "{\"a\":" + Q(who) + "}");
         gasPrice = Math.Max(1, Big(data.epoch.referenceGasPrice));
-        MySui = 0; MyUsdc = 0;
-        suiCoins = Coins(data.address.suiCoins, ref MySui);
+        epoch = data.epoch.epochId; chain = data.chainIdentifier;
+        coinSui = 0; MyUsdc = 0;
+        suiCoins = Coins(data.address.suiCoins, ref coinSui);
+        pocketSui = data.address.sui == null ? 0 : Big(data.address.sui.addressBalance);
+        MySui = coinSui + pocketSui;
         usdcCoins = Coins(data.address.usdcCoins, ref MyUsdc);
         if (ShopKnown)
         {
@@ -181,7 +185,7 @@ public static class SuiWallet
     }
 
     // ------------------------------------------------ doing things on Sui
-    public static bool CanPayNetwork { get { return MySui >= Budget; } }
+    public static bool CanPayNetwork { get { return coinSui >= Budget || pocketSui >= Budget; } }
 
     public static SuiTx ClaimTx(string package, string shop, ulong version, ulong coins, byte[] nonce, byte[] stamp, string me)
     {
@@ -205,10 +209,16 @@ public static class SuiWallet
         return tx;
     }
 
+    // Who pays the network? Your coins, or your pocket.
+    public static byte[] Finish(SuiTx tx, string me)
+    {
+        return pocketSui >= Budget ? tx.Write(me, gasPrice, Budget, epoch, chain, (uint)UnityEngine.Random.Range(1, int.MaxValue)) : tx.Write(me, suiCoins, gasPrice, Budget);
+    }
+
     // First we only try it (that costs nothing). If Sui says yes, you sign it and we send it.
     static async Task Send(SuiTx tx)
     {
-        byte[] bytes = tx.Write(Address, suiCoins, gasPrice, Budget);
+        byte[] bytes = Finish(tx, Address);
         await Try(bytes);
         string sign = Sign(Seed, bytes);
         Data data = await Ask("mutation($t:Base64!,$s:[Base64!]!){executeTransaction(transactionDataBcs:$t,signatures:$s){effects{status digest executionError{message constant}}}}",

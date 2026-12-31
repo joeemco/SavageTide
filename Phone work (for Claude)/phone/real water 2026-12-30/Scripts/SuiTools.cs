@@ -173,6 +173,14 @@ public class SuiTx
     public int Split(byte[] coin, byte[] amount) { return Add(new Pen().Byte(2).Raw(coin).Many(1).Raw(amount)); }
     public int Merge(byte[] into, List<byte[]> coins) { return Add(new Pen().Byte(3).Raw(into).List(coins)); }
 
+    // Today the faucet does not give you coins, but puts the SUI into your "address balance".
+    // Then we give no coins for the network, and we must say when and where the transaction is good.
+    public byte[] Write(string sender, ulong price, ulong budget, ulong epoch, string chain, uint once)
+    {
+        return new Pen().Byte(0).Byte(0).List(inputs).List(commands).Raw(Words.Address(sender)).Many(0).Raw(Words.Address(sender)).Long(price).Long(budget)
+            .Byte(2).Byte(1).Long(epoch).Byte(1).Long(epoch + 1).Byte(0).Byte(0).Bytes(Words.From58(chain)).Raw(BitConverter.GetBytes(once)).Done();
+    }
+
     public byte[] Write(string sender, List<SuiThing> gas, ulong price, ulong budget)
     {
         Pen pen = new Pen().Byte(0).Byte(0).List(inputs).List(commands).Raw(Words.Address(sender)).Many(gas.Count);
