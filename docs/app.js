@@ -18,23 +18,30 @@ function simple(error) {
 }
 
 // ------------------------------------------------ the shop
-function drawShop() {
-  const me = sui?.me();
-  $('skis').replaceChildren(...JETSKIS.map((ski, i) => {
-    const model = shop?.models[i], left = model ? Number(model.most) - Number(model.made) : ski.most, price = model?.price ?? ski.price;
+// The cards are made one time. After that only the words change, so nothing blinks.
+const cards = JETSKIS.map((ski, i) => {
     const card = document.createElement('article');
     card.className = 'ski';
     card.innerHTML = `
       <div class="pic" style="background-color:${ski.colour}"><img src="img/ski-${i}.png" alt="Lofi on the ${ski.name}" loading="lazy"></div>
       <div class="info"><h3>${ski.name}</h3><p>${ski.words}</p>
-        <dl class="stats">${['speed', 'push', 'turn', 'boost'].map((s) => `<dt>${s[0].toUpperCase() + s.slice(1)}</dt><dd aria-label="${ski[s]} of 100"><i style="width:${ski[s]}%"></i></dd>`).join('')}</dl>
-        <div class="pay"><b>${usdc(price)} USDC<small>${live && model ? `${left} of ${ski.most} left` : `Only ${ski.most} will be made`}</small></b><button class="btn lime" type="button"></button></div></div>`;
-    const button = card.querySelector('button');
+        <dl class="stats">${['speed', 'push', 'turn', 'boost'].map((s) => `<dt>${s[0].toUpperCase() + s.slice(1)}</dt><dd aria-label="${ski[s]} of 100"><i style="--full:${ski[s] / 100}"></i></dd>`).join('')}</dl>
+        <div class="pay"><b><span></span><small></small></b><button class="btn lime" type="button"></button></div></div>`;
+    return card;
+});
+$('skis').replaceChildren(...cards);
+
+function drawShop() {
+  const me = sui?.me();
+  cards.forEach((card, i) => {
+    const ski = JETSKIS[i], model = shop?.models[i], left = model ? Number(model.most) - Number(model.made) : ski.most, price = model?.price ?? ski.price;
+    card.querySelector('.pay span').textContent = `${usdc(price)} USDC`;
+    card.querySelector('.pay small').textContent = live && model ? `${left} of ${ski.most} left` : `Only ${ski.most} will be made`;
+    const button = card.querySelector('.pay button');
     button.textContent = !live ? 'Opens soon' : left < 1 ? 'Sold out' : me ? 'Buy' : 'Connect wallet to buy';
     button.disabled = !live || left < 1 || !me || !model;
     button.onclick = () => buy(i, price, button);
-    return card;
-  }));
+  });
 }
 
 async function buy(i, price, button) {
