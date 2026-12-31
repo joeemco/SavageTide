@@ -167,7 +167,7 @@ public class MainMenu : MonoBehaviour
         Ui.Button(to, new Vector2(1f, 0f), new Vector2(-40f, 122f), new Vector2(300f, 76f), "LOOK: " + Looks.Name, 36f, Ui.Dark, Ui.Line, () => { Click(); Looks.Next(); Home(); }); // LOW is fast, ULTRA is the most beautiful
         Ui.Button(to, new Vector2(1f, 0f), new Vector2(-40f, 208f), new Vector2(300f, 76f), "FRAMES: " + Looks.Frames, 36f, Ui.Dark, Ui.Gold, () => { Click(); Looks.NextFrames(); Home(); }); // 60 = smooth, 30 = saves the battery
         if (Looks.Level > 1) Ui.Button(to, new Vector2(1f, 0f), new Vector2(-40f, 294f), new Vector2(300f, 76f), "BLUR: " + Looks.BlurName, 36f, Ui.Dark, Ui.Soft, () => { Click(); Looks.NextBlur(); Home(); });
-        if (ClaimCode.Ready) Ui.Button(to, new Vector2(1f, 0f), new Vector2(-40f, 380f), new Vector2(300f, 90f), "SUI WALLET", 40f, Ui.Line, Ui.Dark, () => { Click(); SuiWallet.Say = ""; Sui(); }); // coins become test USDC, and that becomes jet skis
+        if (ClaimCode.Ready) Ui.Button(to, new Vector2(1f, 0f), new Vector2(-40f, 380f), new Vector2(300f, 90f), "SUI WALLET", 40f, Ui.Line, Ui.Dark, () => { Click(); SuiWallet.Say = ""; if (SuiLesson.Seen) Sui(); else Learn(0); }); // coins become test USDC, and that becomes jet skis
         if (TouchButtons.Use) Ui.Button(to, new Vector2(0f, 0.5f), new Vector2(402f, -290f), new Vector2(302f, 100f), TouchButtons.Tilt ? "STEER: TILT" : "STEER: BUTTONS", 40f, Ui.Dark, Ui.Gold, () => { Click(); Controls(); });
         else Ui.Button(to, new Vector2(0f, 0.5f), new Vector2(402f, -290f), new Vector2(302f, 100f), "STOP", 40f, Ui.Dark, Ui.Soft, Application.Quit);
     }
@@ -186,9 +186,20 @@ public class MainMenu : MonoBehaviour
     // Your wallet on Sui (testnet, so play money): race coins become test USDC, and with that you buy special jet skis.
     public void Sui() { DrawSui(); LookAtSui(); }
 
+    // The little lesson: what are my coins good for, and what is a wallet?
+    public void Learn(int step) { SuiLesson.Draw(NewPage("Learn"), step, next => { Click(); Learn(next); }, () => { Click(); SuiLesson.Done(); Sui(); }); }
+
+    const string Asking = "Asking Sui...", OnFaucet = "On the page press Request, and keep it open. If it takes longer than a minute, load the page again. Then come back here.";
+
     async void LookAtSui()
     {
-        try { await SuiWallet.Look(); } catch (System.Exception problem) { SuiWallet.Say = SuiWallet.Simple(problem.Message); }
+        try
+        {
+            await SuiWallet.Look();
+            // The answer is here, so the waiting words must go away.
+            if (SuiWallet.Say == Asking || SuiWallet.Say == OnFaucet)
+                SuiWallet.Say = !SuiWallet.CanPayNetwork ? "Your wallet has no test SUI yet. Press GET FREE TEST SUI. It is free." : SuiWallet.ShopOpen ? "Your wallet is ready. You can swap now!" : "";
+        } catch (System.Exception problem) { SuiWallet.Say = SuiWallet.Simple(problem.Message); }
         if (this == null || SuiWallet.Busy) return; // you left the menu
         if (pageName == "Sui") DrawSui(); else if (pageName == "Shop" && looking >= SuiWallet.FirstSki) Shop();
     }
@@ -198,6 +209,7 @@ public class MainMenu : MonoBehaviour
         Transform to = NewPage("Sui");
         Ui.Full(to, new Color(0f, 0.03f, 0.06f, 0.45f)).transform.SetAsFirstSibling();
         Title(to, "SUI WALLET");
+        Ui.Button(to, new Vector2(0f, 0f), new Vector2(400f, 40f), new Vector2(420f, 90f), "HOW IT WORKS", 44f, Ui.Dark, Ui.Gold, () => { Click(); Learn(0); });
         if (!SuiWallet.Have)
         {
             Image big = Ui.Box(to, Middle, new Vector2(0f, 10f), new Vector2(1100f, 480f), Ui.Dark, "New Wallet");
@@ -216,8 +228,8 @@ public class MainMenu : MonoBehaviour
         Ui.Text(left, new Vector2(0f, 1f), new Vector2(30f, -120f), new Vector2(700f, 130f), (SuiWallet.Fresh ? SuiWallet.Money2(SuiWallet.MyUsdc) : "...") + "<size=45%>  TEST USDC</size>", 116f, Ui.Gold, TextAlignmentOptions.Left);
         Ui.Text(left, new Vector2(0f, 1f), new Vector2(30f, -262f), new Vector2(700f, 50f), (SuiWallet.Fresh ? SuiWallet.Sui3(SuiWallet.MySui) : "...") + " TEST SUI" + (SuiWallet.Fresh && !SuiWallet.CanPayNetwork ? "   (you need a little for the network)" : ""), 34f, Ui.Soft, TextAlignmentOptions.Left, false);
         bool dry = SuiWallet.Fresh && !SuiWallet.CanPayNetwork;
-        Ui.Button(left, new Vector2(0f, 1f), new Vector2(30f, -340f), new Vector2(700f, 96f), "GET FREE TEST SUI", 46f, dry ? Ui.Line : new Color(0.16f, 0.24f, 0.32f), dry ? Ui.Dark : Color.white, () => { Click(); GUIUtility.systemCopyBuffer = SuiWallet.Address; SuiSay("On the page press Request, and keep it open. It takes a few minutes. Then come back and press LOOK AGAIN."); Application.OpenURL("https://faucet.sui.io/?address=" + SuiWallet.Address); });
-        Ui.Button(left, new Vector2(0f, 1f), new Vector2(30f, -452f), new Vector2(340f, 80f), "LOOK AGAIN", 38f, new Color(0.16f, 0.24f, 0.32f), Color.white, () => { Click(); SuiSay("Asking Sui..."); LookAtSui(); });
+        Ui.Button(left, new Vector2(0f, 1f), new Vector2(30f, -340f), new Vector2(700f, 96f), "GET FREE TEST SUI", 46f, dry ? Ui.Line : new Color(0.16f, 0.24f, 0.32f), dry ? Ui.Dark : Color.white, () => { Click(); GUIUtility.systemCopyBuffer = SuiWallet.Address; SuiSay(OnFaucet); Application.OpenURL("https://faucet.sui.io/?address=" + SuiWallet.Address); });
+        Ui.Button(left, new Vector2(0f, 1f), new Vector2(30f, -452f), new Vector2(340f, 80f), "LOOK AGAIN", 38f, new Color(0.16f, 0.24f, 0.32f), Color.white, () => { Click(); SuiSay(Asking); LookAtSui(); });
         Ui.Button(left, new Vector2(1f, 1f), new Vector2(-30f, -452f), new Vector2(340f, 80f), "SECRET KEY", 38f, new Color(0.16f, 0.24f, 0.32f), Ui.Soft, () => { Click(); ShowSecret(); });
         Ui.Text(left, new Vector2(0f, 1f), new Vector2(30f, -552f), new Vector2(700f, 70f), "Testnet = play money. Delete the game and this wallet is gone, unless you keep the secret key.", 27f, Ui.Soft, TextAlignmentOptions.Left, false);
 
@@ -243,10 +255,13 @@ public class MainMenu : MonoBehaviour
                 Ui.Button(right, new Vector2(1f, 1f), new Vector2(-34f, y), new Vector2(350f, 108f), SuiWallet.Busy ? "WAIT..." : Save.Now.coins < coins ? "TOO FEW" : "SWAP", 50f, Ui.Gold, Ui.Dark, () => Swap(coins)).interactable = can && Save.Now.coins >= coins;
             }
         }
-        string say = SuiWallet.Say != "" ? SuiWallet.Say : !SuiWallet.Fresh ? "Asking Sui..." : !SuiWallet.ShopKnown ? "The shop on Sui is not open yet. Your wallet is ready for it." : !SuiWallet.CanPayNetwork ? "First get free test SUI. Then you can swap." : "";
+        string say = SuiWallet.Say != "" ? SuiWallet.Say : !SuiWallet.Fresh ? Asking : !SuiWallet.ShopKnown ? "The shop on Sui is not open yet. Your wallet is ready for it." : !SuiWallet.CanPayNetwork ? "First get free test SUI. Then you can swap." : "";
         Ui.Text(right, new Vector2(0f, 0f), new Vector2(34f, 24f), new Vector2(940f, 100f), say, 34f, Color.white, TextAlignmentOptions.Left, false).name = "Say";
         Ui.Button(to, new Vector2(1f, 0f), new Vector2(-60f, 40f), new Vector2(620f, 110f), "SUI JET SKIS", 56f, Ui.Line, Ui.Dark, () => { Click(); SuiWallet.Say = ""; ShowVehicle(SuiWallet.FirstSki); Shop(); });
     }
+
+    // You come back from the free SUI page: look by itself, so you do not have to press anything.
+    void OnApplicationPause(bool away) { if (!away && pageName == "Sui" && SuiWallet.Have && !SuiWallet.Busy) LookAtSui(); }
 
     void SuiSay(string words)
     {

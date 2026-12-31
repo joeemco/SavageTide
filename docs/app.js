@@ -91,6 +91,36 @@ async function refresh() {
   try { drawGarage(live ? await sui.readGarage(me) : []); } catch (error) { console.warn('garage', error); drawGarage([]); }
 }
 
+// ------------------------------------------------ the practice wallet: pretend coins, nothing touches Sui
+const lesson = [
+  { say: 'You won 500 coins in a race. To buy a real ride you need a place to keep it: a wallet. The game makes one with one tap.', go: 'Make my wallet', coins: 500, sui: 0, usdc: 0 },
+  { say: 'This wallet is yours. Now get a stamp: a tiny bit of SUI pays for every swap. On testnet it is free.', go: 'Get free test SUI', coins: 500, sui: 0, usdc: 0 },
+  { say: 'You have your stamp. Now change your race coins into test USDC, the money of the shop.', go: 'Swap 500 coins', coins: 500, sui: 1, usdc: 0 },
+  { say: 'Your coins became 0.25 test USDC. That is just enough for a Glacier Lofi!', go: 'Buy Glacier Lofi', coins: 0, sui: 0.995, usdc: 0.25 },
+  { say: 'It is yours! The big notebook now says: this Glacier Lofi belongs to you. In the game you can race on it right away.', go: 'Start again', coins: 0, sui: 0.99, usdc: 0 },
+];
+let page = 0;
+const still = matchMedia('(prefers-reduced-motion: reduce)');
+function count(id, to, digits) { // the number runs to its new value
+  const box = $(id).firstElementChild, from = Number(box.textContent), start = performance.now();
+  if (from === to) return;
+  $(id).classList.remove('pop'); void $(id).offsetWidth; $(id).classList.add('pop');
+  const end = to.toFixed(digits);
+  if (still.matches || document.hidden) { box.textContent = end; return; }
+  const run = (now) => { const k = Math.min(1, (now - start) / 700); box.textContent = k < 1 ? (from + (to - from) * (1 - (1 - k) ** 3)).toFixed(digits) : end; if (k < 1) requestAnimationFrame(run); };
+  requestAnimationFrame(run);
+}
+function drawLesson() {
+  const now = lesson[page], won = page === lesson.length - 1;
+  $('t-say').textContent = now.say; $('t-go').textContent = now.go;
+  count('t-coins', now.coins, 0); count('t-sui', now.sui, now.sui % 1 ? 3 : 0); count('t-usdc', now.usdc, 2);
+  $('try').classList.toggle('locked', page === 0);
+  $('t-ski').hidden = !won; $('t-empty').hidden = won; $('t-empty').textContent = page ? 'Your garage is empty' : 'No wallet yet';
+  [...$('t-dots').children].forEach((dot, i) => { dot.className = i <= page ? 'on' : ''; });
+}
+$('t-go').onclick = () => { page = (page + 1) % lesson.length; drawLesson(); };
+drawLesson();
+
 // ------------------------------------------------ start: the page works right away, Sui comes a moment later
 drawShop(); drawGarage([]);
 const link = (id, kind) => { const a = document.createElement('a'); a.href = `${CONFIG.explorer}/object/${id}`; a.textContent = id; a.target = '_blank'; a.rel = 'noopener'; $(kind).replaceChildren(a); };

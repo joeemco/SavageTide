@@ -21,7 +21,7 @@
   <a class="logo" href="#main">Savage Tide</a>
   <nav aria-label="Main">
     <a href="#places">Places</a>
-    <a href="#coins">Coins</a>
+    <a href="#coins">How it works</a>
     <a href="#shop">Jet skis</a>
     <a href="#garage">Garage</a>
   </nav>
@@ -62,11 +62,34 @@
   <section id="coins" class="coins">
     <div class="how">
       <h2>Turn race coins into jet skis</h2>
+      <p class="lead">Never heard of a blockchain? No problem. Your coins can get you a cool ride that is really yours. Try it here with pretend coins first.</p>
+      <dl class="easy">
+        <div><dt>Sui</dt><dd>A big notebook on the internet. Everybody can read it, nobody can secretly change it. It says who owns which jet ski. That is what people mean by “onchain”.</dd></div>
+        <div><dt>Wallet</dt><dd>Your garage. It keeps your jet skis and your money. The address is your house number, so you can show it. The secret key opens the door, so never show it.</dd></div>
+        <div><dt>SUI coin</dt><dd>A stamp for a letter. Every swap needs a tiny bit. On testnet it is free.</dd></div>
+        <div><dt>USDC</dt><dd>Money for the internet. Here it is test USDC: play money that is free and safe to try.</dd></div>
+      </dl>
+    </div>
+    <div class="try" id="try">
+      <p class="try-top"><b>Practice wallet</b><span>Nothing real happens here</span></p>
+      <div class="have">
+        <div id="t-coins"><b>500</b><span>race coins</span></div>
+        <div id="t-sui"><b>0</b><span>test SUI</span></div>
+        <div id="t-usdc"><b>0.00</b><span>test USDC</span></div>
+      </div>
+      <div class="bay" id="t-bay"><span id="t-empty">Your garage is empty</span><img src="img/ski-0.png" alt="" id="t-ski" hidden></div>
+      <p class="try-say" id="t-say" aria-live="polite"></p>
+      <button class="btn yellow big" type="button" id="t-go">Make my wallet</button>
+      <p class="dots" id="t-dots" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></p>
+    </div>
+    <div class="how">
+      <h3>Now do it in the game</h3>
       <ol>
         <li><b>Race.</b> Pick up coins and win prizes in the game.</li>
         <li><b>Tap SUI WALLET.</b> The game makes your own testnet wallet, right on your phone.</li>
-        <li><b>Swap.</b> 1000 race coins become 0.50 testnet USDC. The shop on Sui checks the game's signature first.</li>
-        <li><b>Buy and ride.</b> The jet ski lands in your wallet as your own object, and you race on it.</li>
+        <li><b>Get your free stamp.</b> Press GET FREE TEST SUI, then Request on the page that opens. If it takes longer than a minute, load the page again.</li>
+        <li><b>Swap.</b> 1000 race coins become 0.50 testnet USDC. It takes a few seconds.</li>
+        <li><b>Buy and ride.</b> The jet ski lands in your wallet with its own number, and you race on it.</li>
       </ol>
     </div>
     <figure class="shot"><img src="img/in-game.jpg" width="1280" height="576" loading="lazy" alt="The Sui shop inside the game, with Lofi on the Lava King"><figcaption>The Sui shop inside the game. Testnet money is play money: it is free and has no real value.</figcaption></figure>
